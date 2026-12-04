@@ -768,3 +768,72 @@ test('social routes: profile settings, DMs, safety tools, shop and discovery', a
   const carolSees = await api('GET', `/api/servers/${labId}`, { token: state.carol.token });
   assert.equal(carolSees.status, 200);
 });
+
+test('realtime events are delivered over the SSE stream', async () => {
+  const owner = await register('sseowner');
+  const member = await register('ssemember');
+
+  const created = await api('POST', '/api/servers', { token: owner.token, body: { name: 'Realtime Lab' } });
+  assert.equal(created.status, 201, JSON.stringify(created.json));
+  const server = created.json.server ?? created.json;
+
+  const invites = await api('GET', `/api/servers/${server.id}/invites`, { token: owner.token });
+  const code = invites.json.invites[0].code;
+  const detail = await api('GET', `/api/servers/${server.id}`, { token: owner.token });
+  const channelId = detail.json.channels.find((c) => c.type === 'text').id;
+
+  const joined = await api('POST', `/api/servers/join/${code}`, { token: member.token });
+  assert.ok(joined.status < 300, `join: ${JSON.stringify(joined.json)}`);
+
+  const anon = await fetch(`${BASE}/api/events`);
+  assert.equal(anon.status, 401);
+
+  const controller = new AbortController();
+  const res = await fetch(`${BASE}/api/events?token=${encodeURIComponent(owner.token)}`, { signal: controller.signal });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type') || '', /text\/event-stream/);
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  const seen = [];
+
+  const waitFor = async (predicate) => {
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buffer.indexOf('\n\n')) !== -1) {
+        const frame = buffer.slice(0, idx);
+        buffer = buffer.slice(idx + 2);
+        for (const line of frame.split('\n')) {
+          if (!line.startsWith('data:')) continue;
+          const event = JSON.parse(line.slice(5).trim());
+          seen.push(event.t);
+          if (predicate(event)) return event;
+        }
+      }
+    }
+    return null;
+  };
+
+  try {
+    const ready = await waitFor((e) => e.t === 'ready');
+    assert.ok(ready, 'ready event missing from the SSE stream');
+    assert.equal(ready.userId, owner.user.id);
+
+    const posted = await api('POST', `/api/channels/${channelId}/messages`, {
+      token: member.token,
+      body: { content: 'hello over sse' },
+    });
+    assert.equal(posted.status, 201, JSON.stringify(posted.json));
+
+    const live = await waitFor((e) => e.t === 'message_create' && e.message?.content === 'hello over sse');
+    assert.ok(live, `message_create was not delivered; saw ${seen.join(', ') || 'no events'}`);
+    assert.equal(live.channelId, channelId);
+  } finally {
+    controller.abort();
+  }
+});
