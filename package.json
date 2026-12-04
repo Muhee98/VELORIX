@@ -1,0 +1,27 @@
+{
+  "name": "velorix",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "VELORIX — premium bilingual (AR/EN) community platform",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "vite build --config client/vite.config.js",
+    "start": "node server/index.js",
+    "dev": "node server/index.js",
+    "test": "node --test --test-concurrency=1 tests/api.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "sql.js": "^1.13.0",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite": "^5.4.19"
+  }
+}
