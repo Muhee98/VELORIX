@@ -692,7 +692,7 @@ function boostResponse(serverId, viewerId) {
   const boosts = all(
     'SELECT b.id, b.created_at, u.id AS user_id FROM boosts b JOIN users u ON u.id = b.user_id WHERE b.server_id = ? ORDER BY b.id ASC',
     [serverId]
-  ).map((row) => ({ id: row.id, createdAt: row.created_at, user: publicUser(row.user_id) }));
+  ).map((row) => ({ id: row.id, createdAt: row.created_at, user: publicUser(get('SELECT * FROM users WHERE id = ?', [row.user_id])) }));
   return { ...payload, boosts, boostLevel: payload?.boosts?.level || 0 };
 }
 
