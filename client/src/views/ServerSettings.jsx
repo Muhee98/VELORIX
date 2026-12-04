@@ -79,12 +79,12 @@ function PermEditor({ value, meta, disabled, onChange, tx }) {
   );
 }
 
-export default function ServerSettings({ server, meta, me, onClose, onRefresh, onServerGone, notify }) {
+export default function ServerSettings({ server, meta, me, onClose, onRefresh, onServerGone, notify, initialTab = 'general' }) {
   const { t, lang } = useI18n();
   const tx = useCallback((en, ar) => (lang === 'ar' ? ar : en), [lang]);
   const srv = server?.server;
   const mine = server?.me || {};
-  const [tab, setTab] = useState('general');
+  const [tab, setTab] = useState(initialTab || 'general');
   const [busy, setBusy] = useState(false);
   const [selectedRole, setSelectedRole] = useState(null);
 
@@ -118,6 +118,18 @@ export default function ServerSettings({ server, meta, me, onClose, onRefresh, o
     { id: 'audit', label: tx('Audit log', 'سجل التدقيق'), icon: 'list' },
   ];
 
+  const canManage = !!mine.canManageServer;
+  const canRoles = canManage || !!mine.canManageRoles;
+  const visibleTabs = tabs.filter((item) => {
+    if (item.id === 'boosts') return true;
+    if (item.id === 'roles') return canRoles;
+    return canManage;
+  });
+
+  useEffect(() => {
+    if (!visibleTabs.some((item) => item.id === tab)) setTab(visibleTabs[0].id);
+  }, [tab, visibleTabs]);
+
   return (
     <div className="settings-shell" role="dialog" aria-modal="true">
       <aside className="settings-nav">
@@ -128,7 +140,7 @@ export default function ServerSettings({ server, meta, me, onClose, onRefresh, o
             <div className="tiny muted">{tx('Server settings', 'إعدادات السيرفر')}</div>
           </div>
         </div>
-        {tabs.map((item) => (
+        {visibleTabs.map((item) => (
           <button key={item.id} type="button" className={`rail-btn wide${tab === item.id ? ' on' : ''}`} onClick={() => setTab(item.id)}>
             <Icon name={item.icon} size={16} />
             <span className="grow" style={{ textAlign: 'start' }}>{item.label}</span>
