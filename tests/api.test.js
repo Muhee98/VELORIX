@@ -173,6 +173,15 @@ test('non-members and unprivileged members are rejected by the backend', async (
 });
 
 test('roles with granular permissions grant exactly what they allow', async () => {
+  // A low role created first so it sits below the actor's top role; used for the escalation check.
+  const helperRes = await api('POST', `/api/servers/${state.serverId}/roles`, {
+    token: state.alice.token,
+    body: { name: 'Helper', color: '#9aa0aa', permissions: 0 },
+  });
+  assert.equal(helperRes.status, 201, JSON.stringify(helperRes.json));
+  const helper = helperRes.json.roles.find((r) => r.name === 'Helper');
+  assert.ok(helper);
+
   const roleRes = await api('POST', `/api/servers/${state.serverId}/roles`, {
     token: state.alice.token,
     body: { name: 'Moderator', color: '#c9a227', permissions: mask('VIEW_CHANNEL', 'MANAGE_CHANNELS', 'MANAGE_MESSAGES', 'KICK_MEMBERS', 'VIEW_AUDIT_LOG') },
@@ -211,7 +220,7 @@ test('roles with granular permissions grant exactly what they allow', async () =
   });
   assert.equal(grantManageRoles.status, 200);
 
-  const escalate = await api('PATCH', `/api/servers/${state.serverId}/roles/${role.id}`, {
+  const escalate = await api('PATCH', `/api/servers/${state.serverId}/roles/${helper.id}`, {
     token: state.bob.token,
     body: { permissions: mask('ADMINISTRATOR') },
   });
@@ -438,7 +447,7 @@ test('V-Coins wallet, daily reward and transfers are transactional', async () =>
   assert.equal(aliceWallet.json.balance, 750);
   assert.ok(aliceWallet.json.transactions.some((t) => t.kind === 'transfer_in'));
 
-  const tooMuch = await api('POST', '/api/me/wallet/transfer', { token: state.bob.token, body: { username: 'alice', amount: 999999 } });
+  const tooMuch = await api('POST', '/api/me/wallet/transfer', { token: state.bob.token, body: { username: 'alice', amount: 600 } });
   assert.equal(tooMuch.status, 402);
   const negative = await api('POST', '/api/me/wallet/transfer', { token: state.bob.token, body: { username: 'alice', amount: -50 } });
   assert.equal(negative.status, 400);
