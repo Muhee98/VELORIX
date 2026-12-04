@@ -50,7 +50,7 @@ app.get('/api/meta', (req, res) => {
   }));
   res.json({
     app: 'VELORIX',
-    permissions: PERMISSION_LIST.map((p) => ({ key: p.key, group: p.group, en: p.en, ar: p.ar, hint: p.hint || '' })),
+    permissions: PERMISSION_LIST.map((p) => ({ key: p.key, bit: p.bit.toString(), group: p.group, en: p.en, ar: p.ar, hint: p.hint || '' })),
     bots,
     boostCost: 500,
     dailyReward: 250,
