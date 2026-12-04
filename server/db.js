@@ -570,6 +570,7 @@ function columnExists(table, column) {
  */
 const COLUMN_MIGRATIONS = [
   ['users', 'status', "TEXT NOT NULL DEFAULT 'online'"],
+  ['users', 'is_admin', 'INTEGER NOT NULL DEFAULT 0'],
   ['users', 'custom_status', "TEXT NOT NULL DEFAULT ''"],
   ['users', 'privacy', "TEXT NOT NULL DEFAULT '{}'"],
   ['users', 'notification_prefs', "TEXT NOT NULL DEFAULT '{}'"],

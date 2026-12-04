@@ -10,6 +10,7 @@ import filesRouter from './routes/files.js';
 import serversRouter, { publicRouter as invitesPublicRouter } from './routes/servers.js';
 import channelsRouter from './routes/channels.js';
 import meRouter from './routes/me.js';
+import socialRouter, { publicRouter as socialPublicRouter } from './routes/social.js';
 import { PERMISSION_LIST } from './permissions.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -61,10 +62,12 @@ app.get('/api/meta', (req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api/invites', invitesPublicRouter);
+app.use('/api/social', socialPublicRouter);
 app.use('/api/files', filesRouter);
 app.use('/api/servers', serversRouter);
 app.use('/api/channels', channelsRouter);
 app.use('/api', meRouter);
+app.use('/api/social', socialRouter);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'not_found', message: 'Unknown API endpoint.' }));
 
