@@ -704,7 +704,7 @@ test('social routes: profile settings, DMs, safety tools, shop and discovery', a
   /* webhooks deliver real messages into a channel */
   const hook = await api('POST', `/api/social/servers/${labId}/webhooks`, {
     token: state.alice.token,
-    body: { name: 'Deploy hook', channelId: labChannelId },
+    body: { name: 'Deploy hook', channelId: labChannelId, kind: 'incoming' },
   });
   assert.ok(hook.status < 300, `webhook: ${JSON.stringify(hook.json)}`);
   const hooks = await api('GET', `/api/social/servers/${labId}/webhooks`, { token: state.alice.token });
