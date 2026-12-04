@@ -26,6 +26,11 @@ CREATE TABLE IF NOT EXISTS users (
   locale TEXT NOT NULL DEFAULT 'en',
   is_bot INTEGER NOT NULL DEFAULT 0,
   badges TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'online',
+  custom_status TEXT NOT NULL DEFAULT '',
+  privacy TEXT NOT NULL DEFAULT '{}',
+  notification_prefs TEXT NOT NULL DEFAULT '{}',
+  decoration TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL
 );
 
@@ -57,6 +62,19 @@ CREATE TABLE IF NOT EXISTS servers (
   icon_file_id INTEGER,
   banner_file_id INTEGER,
   boost_level INTEGER NOT NULL DEFAULT 0,
+  language TEXT NOT NULL DEFAULT 'en',
+  region TEXT NOT NULL DEFAULT 'auto',
+  visibility TEXT NOT NULL DEFAULT 'private',
+  discoverable INTEGER NOT NULL DEFAULT 0,
+  verified INTEGER NOT NULL DEFAULT 0,
+  verification_level INTEGER NOT NULL DEFAULT 0,
+  welcome_message TEXT NOT NULL DEFAULT '',
+  goodbye_message TEXT NOT NULL DEFAULT '',
+  welcome_channel_id INTEGER,
+  theme TEXT NOT NULL DEFAULT 'gold',
+  background_file_id INTEGER,
+  invite_appearance TEXT NOT NULL DEFAULT '{}',
+  boost_testing INTEGER NOT NULL DEFAULT 1,
   created_at INTEGER NOT NULL
 );
 
@@ -90,6 +108,8 @@ CREATE TABLE IF NOT EXISTS roles (
   permissions TEXT NOT NULL DEFAULT '0',
   is_everyone INTEGER NOT NULL DEFAULT 0,
   is_booster INTEGER NOT NULL DEFAULT 0,
+  icon TEXT NOT NULL DEFAULT '',
+  mentionable INTEGER NOT NULL DEFAULT 1,
   created_at INTEGER NOT NULL
 );
 
@@ -104,7 +124,9 @@ CREATE TABLE IF NOT EXISTS categories (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   server_id INTEGER NOT NULL,
   name TEXT NOT NULL,
-  position INTEGER NOT NULL DEFAULT 0
+  position INTEGER NOT NULL DEFAULT 0,
+  icon TEXT NOT NULL DEFAULT '',
+  is_private INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS channels (
@@ -116,6 +138,9 @@ CREATE TABLE IF NOT EXISTS channels (
   position INTEGER NOT NULL DEFAULT 0,
   topic TEXT NOT NULL DEFAULT '',
   is_private INTEGER NOT NULL DEFAULT 0,
+  icon TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  slowmode INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
 
@@ -136,6 +161,8 @@ CREATE TABLE IF NOT EXISTS messages (
   user_id INTEGER NOT NULL,
   content TEXT NOT NULL DEFAULT '',
   attachment_file_id INTEGER,
+  reply_to INTEGER,
+  pinned INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
   edited_at INTEGER,
   deleted INTEGER NOT NULL DEFAULT 0
@@ -242,7 +269,166 @@ CREATE TABLE IF NOT EXISTS daily_claims (
   last_claim INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS user_blocks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  blocked_id INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  UNIQUE(user_id, blocked_id)
+);
+
+CREATE TABLE IF NOT EXISTS dm_channels (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL DEFAULT 'direct',
+  name TEXT NOT NULL DEFAULT '',
+  owner_id INTEGER NOT NULL,
+  icon_file_id INTEGER,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dm_members (
+  channel_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  joined_at INTEGER NOT NULL,
+  PRIMARY KEY (channel_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS dm_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  content TEXT NOT NULL DEFAULT '',
+  attachment_file_id INTEGER,
+  reply_to INTEGER,
+  created_at INTEGER NOT NULL,
+  edited_at INTEGER,
+  deleted INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS dm_reads (
+  channel_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  last_read INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (channel_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS warnings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  server_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  moderator_id INTEGER NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  server_id INTEGER NOT NULL,
+  reporter_id INTEGER NOT NULL,
+  target_user_id INTEGER,
+  message_id INTEGER,
+  reason TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  resolved_by INTEGER,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS automod_config (
+  server_id INTEGER PRIMARY KEY,
+  spam INTEGER NOT NULL DEFAULT 1,
+  links INTEGER NOT NULL DEFAULT 0,
+  invites INTEGER NOT NULL DEFAULT 1,
+  caps INTEGER NOT NULL DEFAULT 1,
+  spam_window INTEGER NOT NULL DEFAULT 10,
+  spam_limit INTEGER NOT NULL DEFAULT 6,
+  blocked_words TEXT NOT NULL DEFAULT '[]',
+  blocked_links TEXT NOT NULL DEFAULT '[]',
+  action TEXT NOT NULL DEFAULT 'delete',
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS webhooks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  server_id INTEGER NOT NULL,
+  channel_id INTEGER,
+  name TEXT NOT NULL,
+  token TEXT NOT NULL UNIQUE,
+  url TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'outgoing',
+  created_by INTEGER NOT NULL,
+  last_used INTEGER NOT NULL DEFAULT 0,
+  uses INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS integrations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  server_id INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  config TEXT NOT NULL DEFAULT '{}',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_by INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS boost_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  server_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  action TEXT NOT NULL,
+  level INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'vcoins',
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS shop_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  name_ar TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'cosmetic',
+  price INTEGER NOT NULL DEFAULT 0,
+  value TEXT NOT NULL DEFAULT '',
+  icon TEXT NOT NULL DEFAULT '✨',
+  min_boost_level INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS purchases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  item_id INTEGER NOT NULL,
+  server_id INTEGER,
+  price INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS member_activity (
+  server_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  last_seen INTEGER NOT NULL DEFAULT 0,
+  message_count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (server_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS moderation_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  server_id INTEGER NOT NULL,
+  actor_id INTEGER,
+  target_id INTEGER,
+  kind TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_messages_channel ON messages(channel_id, id);
+CREATE INDEX IF NOT EXISTS idx_dm_messages ON dm_messages(channel_id, id);
+CREATE INDEX IF NOT EXISTS idx_dm_members ON dm_members(user_id);
+CREATE INDEX IF NOT EXISTS idx_warnings ON warnings(server_id, user_id);
+CREATE INDEX IF NOT EXISTS idx_reports ON reports(server_id, status);
+CREATE INDEX IF NOT EXISTS idx_blocks ON user_blocks(user_id);
+CREATE INDEX IF NOT EXISTS idx_boost_history ON boost_history(server_id, id);
 CREATE INDEX IF NOT EXISTS idx_members_server ON server_members(server_id);
 CREATE INDEX IF NOT EXISTS idx_member_roles_server ON member_roles(server_id, user_id);
 CREATE INDEX IF NOT EXISTS idx_roles_server ON roles(server_id);
@@ -291,7 +477,9 @@ export async function initDb() {
     raw = new SQL.Database();
   }
   raw.exec(SCHEMA);
+  migrateColumns();
   seed();
+  seedShop();
   saveNow();
   return api;
 }
