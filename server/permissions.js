@@ -27,6 +27,20 @@ export const PERMISSION_LIST = [
   { key: 'CONNECT', bit: 1n << 19n, group: 'voice', en: 'Connect to Voice', ar: 'الاتصال بالصوت' },
   { key: 'SPEAK', bit: 1n << 20n, group: 'voice', en: 'Speak', ar: 'التحدث' },
   { key: 'CREATE_INVITES', bit: 1n << 21n, group: 'general', en: 'Create Invites', ar: 'إنشاء الدعوات' },
+  { key: 'MANAGE_INTEGRATIONS', bit: 1n << 22n, group: 'general', en: 'Manage Integrations', ar: 'إدارة التكاملات' },
+  { key: 'MANAGE_WEBHOOKS', bit: 1n << 23n, group: 'general', en: 'Manage Webhooks', ar: 'إدارة الويب هوك' },
+  { key: 'MANAGE_EVENTS', bit: 1n << 24n, group: 'general', en: 'Manage Events', ar: 'إدارة الأحداث' },
+  { key: 'CHANGE_NICKNAME', bit: 1n << 25n, group: 'moderation', en: 'Change Nickname', ar: 'تغيير اللقب' },
+  { key: 'MANAGE_NICKNAMES', bit: 1n << 26n, group: 'moderation', en: 'Manage Nicknames', ar: 'إدارة الألقاب' },
+  { key: 'DELETE_MESSAGES', bit: 1n << 27n, group: 'moderation', en: 'Delete Messages', ar: 'حذف الرسائل' },
+  { key: 'USE_EXTERNAL_EMOJIS', bit: 1n << 28n, group: 'text', en: 'Use External Emojis', ar: 'استخدام إيموجي خارجي' },
+  { key: 'MANAGE_THREADS', bit: 1n << 29n, group: 'text', en: 'Manage Threads', ar: 'إدارة المواضيع' },
+  { key: 'READ_MESSAGE_HISTORY', bit: 1n << 30n, group: 'text', en: 'Read Message History', ar: 'قراءة سجل الرسائل' },
+  { key: 'VIDEO', bit: 1n << 31n, group: 'voice', en: 'Video', ar: 'الفيديو' },
+  { key: 'MUTE_MEMBERS', bit: 1n << 32n, group: 'voice', en: 'Mute Members', ar: 'كتم الأعضاء' },
+  { key: 'DEAFEN_MEMBERS', bit: 1n << 33n, group: 'voice', en: 'Deafen Members', ar: 'إصمام الأعضاء' },
+  { key: 'MOVE_MEMBERS', bit: 1n << 34n, group: 'voice', en: 'Move Members', ar: 'نقل الأعضاء' },
+  { key: 'MANAGE_VOICE_CHANNELS', bit: 1n << 35n, group: 'voice', en: 'Manage Voice Channels', ar: 'إدارة القنوات الصوتية' },
 ];
 
 export const P = Object.fromEntries(PERMISSION_LIST.map((p) => [p.key, p.bit]));
@@ -41,7 +55,10 @@ export const DEFAULT_EVERYONE_PERMISSIONS =
   P.EMBED_LINKS |
   P.CONNECT |
   P.SPEAK |
-  P.CREATE_INVITES;
+  P.CREATE_INVITES |
+  P.READ_MESSAGE_HISTORY |
+  P.USE_EXTERNAL_EMOJIS |
+  P.CHANGE_NICKNAME;
 
 export const DEFAULT_BOOSTER_PERMISSIONS = P.VIEW_CHANNEL | P.SEND_MESSAGES | P.ATTACH_FILES | P.ADD_REACTIONS | P.CONNECT | P.SPEAK;
 
