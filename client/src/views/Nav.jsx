@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n.js';
-import { put } from '../api.js';
+import { post, put } from '../api.js';
 import { Icon, Avatar } from '../components/ui.jsx';
 
 const RAIL_LIMIT = 9;
@@ -142,9 +142,9 @@ export default function Nav({
     setBusy(true);
     try {
       if (creating.type === 'category') {
-        await fetchJson(`/api/servers/${server.id}/categories`, { name });
+        await post(`/api/servers/${server.id}/categories`, { name });
       } else {
-        await fetchJson(`/api/servers/${server.id}/channels`, {
+        await post(`/api/servers/${server.id}/channels`, {
           name,
           type: creating.channelType || 'text',
           categoryId: creating.categoryId ?? null,
@@ -158,11 +158,6 @@ export default function Nav({
     } finally {
       setBusy(false);
     }
-  };
-
-  const fetchJson = async (path, body) => {
-    const { post } = await import('../api.js');
-    return post(path, body);
   };
 
   const copyInvite = async () => {
