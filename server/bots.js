@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { all, get, run, transaction } from './db.js';
 import { hashPassword } from './auth.js';
-import { emitToServer } from './realtime.js';
+import { emitToServer, getVoiceUsers } from './realtime.js';
 import {
   cleanText,
   creditWallet,
@@ -220,7 +220,6 @@ export function runBotCommand(serverId, slug, action, actorId) {
 
   if (slug === 'musebox' && action === 'status') {
     const voiceChannels = all("SELECT id, name FROM channels WHERE server_id = ? AND type = 'voice'", [serverId]);
-    const { getVoiceUsers } = awaitlessVoice();
     const lines = voiceChannels.map((c) => `• **${c.name}** — ${getVoiceUsers(c.id).length} connected`);
     postBotMessage(serverId, slug, `🎵 Voice status\n${lines.join('\n') || 'No voice channels yet.'}`, channel);
     writeAudit(serverId, actorId, 'bot_command', 'musebox:status', {});
@@ -254,21 +253,4 @@ export function runBotCommand(serverId, slug, action, actorId) {
   }
 
   throw httpError(400, 'unknown_action', 'Unsupported bot action.');
-}
-
-// Small indirection so this module does not need to import realtime twice.
-function awaitlessVoice() {
-  return { getVoiceUsers: (channelId) => voiceUsersCache(channelId) };
-}
-
-const voiceUsersCache = (channelId) => {
-  // Lazily resolved to avoid a circular import at module load time.
-  const { getVoiceUsers } = voiceModule;
-  return getVoiceUsers(channelId);
-};
-
-let voiceModule = { getVoiceUsers: () => [] };
-
-export function registerVoiceModule(mod) {
-  voiceModule = mod;
 }
