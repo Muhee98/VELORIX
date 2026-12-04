@@ -70,14 +70,24 @@ export async function uploadFile(file, { scope = 'public', channelId = null } = 
   return post('/api/files', payload);
 }
 
-/** Opens the authenticated realtime socket with auto-reconnect. */
+/** Opens the authenticated realtime stream with auto-reconnect. */
 export function openSocket(onEvent) {
   let socket = null;
+  let stream = null;
   let closed = false;
   let retry = 0;
   let timer = null;
 
-  const connect = () => {
+  const dispatch = (event) => {
+    try {
+      const payload = JSON.parse(event.data);
+      onEvent(payload);
+    } catch {
+      /* ignore malformed frames */
+    }
+  };
+
+  const connectWebSocket = () => {
     if (closed) return;
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     const token = encodeURIComponent(getToken());
@@ -85,18 +95,11 @@ export function openSocket(onEvent) {
     socket.onopen = () => {
       retry = 0;
     };
-    socket.onmessage = (event) => {
-      try {
-        const payload = JSON.parse(event.data);
-        onEvent(payload);
-      } catch {
-        /* ignore malformed frames */
-      }
-    };
+    socket.onmessage = dispatch;
     socket.onclose = () => {
       if (closed) return;
       retry += 1;
-      timer = setTimeout(connect, Math.min(8000, 500 * 2 ** Math.min(retry, 4)));
+      timer = setTimeout(connectWebSocket, Math.min(8000, 500 * 2 ** Math.min(retry, 4)));
     };
     socket.onerror = () => {
       try {
@@ -105,6 +108,35 @@ export function openSocket(onEvent) {
         /* noop */
       }
     };
+  };
+
+  const connect = () => {
+    if (closed) return;
+    // Server-Sent Events ride on plain HTTP, so they survive proxies that reject
+    // the WebSocket upgrade. The client never sends frames, so this is enough.
+    if (typeof EventSource === 'function') {
+      const token = encodeURIComponent(getToken());
+      stream = new EventSource(`/api/events?token=${token}`);
+      stream.onopen = () => {
+        retry = 0;
+      };
+      stream.onmessage = dispatch;
+      stream.onerror = () => {
+        if (!stream) return;
+        // A permanently closed stream means the transport is unusable here.
+        if (stream.readyState === 2) {
+          try {
+            stream.close();
+          } catch {
+            /* noop */
+          }
+          stream = null;
+          connectWebSocket();
+        }
+      };
+      return;
+    }
+    connectWebSocket();
   };
 
   connect();
@@ -116,6 +148,14 @@ export function openSocket(onEvent) {
     close: () => {
       closed = true;
       if (timer) clearTimeout(timer);
+      if (stream) {
+        try {
+          stream.close();
+        } catch {
+          /* noop */
+        }
+        stream = null;
+      }
       if (socket) socket.close();
     },
   };
