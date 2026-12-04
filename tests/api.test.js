@@ -694,7 +694,7 @@ test('social routes: profile settings, DMs, safety tools, shop and discovery', a
 
   const report = await api('POST', `/api/social/servers/${labId}/reports`, {
     token: state.bob.token,
-    body: { targetUserId: state.alice.user.id, reason: 'Testing reports' },
+    body: { userId: state.alice.user.id, reason: 'Testing reports' },
   });
   assert.ok(report.status < 300, `report: ${JSON.stringify(report.json)}`);
 
