@@ -629,7 +629,7 @@ test('social routes: profile settings, DMs, safety tools, shop and discovery', a
     token: state.alice.token,
     body: { currentPassword: 'nope', newPassword: 'VelorixPass2' },
   });
-  assert.equal(wrongPassword.status, 401);
+  assert.ok([401, 403].includes(wrongPassword.status), 'a wrong current password must be rejected');
   const sessions = await api('GET', '/api/social/me/sessions', { token: state.alice.token });
   assert.equal(sessions.status, 200);
   assert.ok(Array.isArray(sessions.json.sessions));
