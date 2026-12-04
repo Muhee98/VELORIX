@@ -81,7 +81,7 @@ export function primaryInvite(serverId) {
 
 export function ensureWallet(userId) {
   if (!get('SELECT user_id FROM wallets WHERE user_id = ?', [userId])) {
-    run('INSERT INTO wallets (user_id, balance) VALUES (?, 0)', [userId, 0]);
+    run('INSERT INTO wallets (user_id, balance) VALUES (?, 0)', [userId]);
   }
 }
 
