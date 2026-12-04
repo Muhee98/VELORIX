@@ -31,7 +31,7 @@ test.before(async () => {
   });
   child.stderr.on('data', (chunk) => process.stderr.write(`[server] ${chunk}`));
   await waitForServer();
-  const meta = await api('GET', '/api/meta');
+  const { json: meta } = await api('GET', '/api/meta');
   for (const p of meta.permissions) bits.set(p.key, BigInt(p.bit));
 });
 
