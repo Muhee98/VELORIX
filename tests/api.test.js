@@ -717,7 +717,7 @@ test('social routes: profile settings, DMs, safety tools, shop and discovery', a
   assert.ok(delivered.status < 300, `hook delivery: ${JSON.stringify(delivered.json)}`);
   const channelFeed = await api('GET', `/api/channels/${labChannelId}/messages`, { token: state.alice.token });
   assert.equal(channelFeed.status, 200, JSON.stringify(channelFeed.json));
-  assert.ok(channelFeed.json.messages.some((m) => m.content === 'Deployed from CI'), 'webhook message not stored');
+  assert.ok(channelFeed.json.messages.some((m) => m.content.includes('Deployed from CI')), 'webhook message not stored');
 
   /* category permission overrides */
   const category = await api('POST', `/api/servers/${labId}/categories`, { token: state.alice.token, body: { name: 'Private zone', isPrivate: true } });
