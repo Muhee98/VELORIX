@@ -471,6 +471,10 @@ test('server boosts cost V-Coins, level the server and grant the booster role', 
   const duplicate = await api('POST', `/api/servers/${state.serverId}/boost`, { token: state.bob.token });
   assert.equal(duplicate.status, 409);
 
+  // Drain Carol's wallet so the insufficient-funds path is exercised for real.
+  const drain = await api('POST', '/api/me/wallet/transfer', { token: state.carol.token, body: { username: 'alice', amount: 500 } });
+  assert.equal(drain.status, 200, JSON.stringify(drain.json));
+
   const poor = await api('POST', `/api/servers/${state.serverId}/boost`, { token: state.carol.token });
   assert.equal(poor.status, 402, 'boosting without funds must fail');
 });
@@ -485,12 +489,12 @@ test('bot marketplace installs real bots that act on the server', async () => {
   assert.ok(install.json.bots.some((b) => b.slug === 'guardian' && b.installed));
   assert.ok(install.json.members.some((m) => m.isBot && m.username === 'bot_guardian'), 'bot joins as a real member');
 
-  const welcome = await api('POST', `/api/servers/${state.serverId}/bots/${guardian.id}/run`, {
+  const scan = await api('POST', `/api/servers/${state.serverId}/bots/${guardian.id}/run`, {
     token: state.alice.token,
-    body: { action: 'welcome' },
+    body: { action: 'scan' },
   });
-  assert.equal(welcome.status, 200);
-  assert.ok(welcome.json.posted >= 1);
+  assert.equal(scan.status, 200, JSON.stringify(scan.json));
+  assert.ok(scan.json.ok);
 
   const denied = await api('POST', `/api/servers/${state.serverId}/bots`, { token: state.carol.token, body: { slug: 'guardian' } });
   assert.equal(denied.status, 403);
