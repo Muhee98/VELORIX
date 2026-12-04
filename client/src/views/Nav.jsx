@@ -246,6 +246,15 @@ export default function Nav({
           <Icon name="link" size={18} />
         </button>
         <div className="rail-spacer" />
+        <button type="button" className="rail-icon" onClick={() => onOpenModal('dms')} title={L('dms', 'Direct messages')}>
+          <Icon name="send" size={18} />
+        </button>
+        <button type="button" className="rail-icon" onClick={() => onOpenModal('discover')} title={L('discover', 'Discover')}>
+          <Icon name="globe" size={18} />
+        </button>
+        <button type="button" className="rail-icon" onClick={() => onOpenModal('shop')} title={L('shop', 'Shop')}>
+          <Icon name="star" size={18} />
+        </button>
         <button type="button" className="rail-icon" onClick={() => onOpenModal('wallet')} title={t('wallet')}>
           <Icon name="coin" size={18} />
           <span className="rail-badge gold">{wallet?.balance ?? 0}</span>
@@ -455,6 +464,9 @@ export default function Nav({
                 <Icon name="coin" size={12} /> {wallet?.balance ?? 0} V
               </span>
             </div>
+          </button>
+          <button type="button" className="icon-btn" onClick={() => onOpenModal('account')} title={L('accountSettings', 'Account settings')}>
+            <Icon name="settings" size={16} />
           </button>
           <button type="button" className="icon-btn" onClick={() => onOpenModal('wallet')} title={t('wallet')}>
             <Icon name="coin" size={16} />

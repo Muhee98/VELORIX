@@ -16,6 +16,7 @@ import {
   InviteLanding,
   UserCardModal,
 } from './views/Panels.jsx';
+import { DmPanel, DiscoverPanel, ShopPanel, ProfileSettingsPanel, PublicProfilePanel } from './views/SocialPanels.jsx';
 import { Toast, Spinner } from './components/ui.jsx';
 
 function readInviteFromPath() {
@@ -39,6 +40,8 @@ export default function App() {
   const [membersOpen, setMembersOpen] = useState(false);
   const [inviteCode, setInviteCode] = useState(readInviteFromPath);
   const [userCard, setUserCard] = useState(null);
+  const [dmId, setDmId] = useState(null);
+  const [profileUserId, setProfileUserId] = useState(null);
 
   const serverIdRef = useRef(null);
   const toastTimer = useRef(null);
@@ -339,6 +342,63 @@ export default function App() {
       ) : null}
 
       {modal === 'friends' ? <FriendsPanel onClose={() => setModal(null)} notify={notify} onChanged={() => refreshSession().catch(() => {})} /> : null}
+
+      {modal === 'dms' ? (
+        <DmPanel
+          me={session.user}
+          initialDmId={dmId}
+          onClose={() => {
+            setModal(null);
+            setDmId(null);
+          }}
+          notify={notify}
+          onOpenProfile={(id) => setProfileUserId(id)}
+        />
+      ) : null}
+
+      {modal === 'discover' ? (
+        <DiscoverPanel
+          onClose={() => setModal(null)}
+          notify={notify}
+          onJoined={async () => {
+            await refreshSession().catch(() => {});
+          }}
+        />
+      ) : null}
+
+      {modal === 'shop' ? (
+        <ShopPanel
+          onClose={() => setModal(null)}
+          notify={notify}
+          onChanged={() => refreshSession().catch(() => {})}
+        />
+      ) : null}
+
+      {modal === 'account' ? (
+        <ProfileSettingsPanel
+          me={session.user}
+          onClose={() => setModal(null)}
+          notify={notify}
+          onSaved={async () => {
+            await refreshSession().catch(() => {});
+            if (serverId) loadServer(serverId, { silent: true });
+          }}
+        />
+      ) : null}
+
+      {profileUserId ? (
+        <PublicProfilePanel
+          userId={profileUserId}
+          me={session.user}
+          onClose={() => setProfileUserId(null)}
+          notify={notify}
+          onOpenDm={(id) => {
+            setProfileUserId(null);
+            setDmId(id);
+            setModal('dms');
+          }}
+        />
+      ) : null}
 
       {modal === 'notifications' ? (
         <NotificationsPanel
