@@ -707,11 +707,13 @@ test('social routes: profile settings, DMs, safety tools, shop and discovery', a
     body: { name: 'Deploy hook', channelId: labChannelId, kind: 'incoming' },
   });
   assert.ok(hook.status < 300, `webhook: ${JSON.stringify(hook.json)}`);
+  const endpoint = hook.json.webhook?.endpoint;
+  assert.ok(endpoint && endpoint.includes('/hooks/'), 'webhook endpoint missing');
   const hooks = await api('GET', `/api/social/servers/${labId}/webhooks`, { token: state.alice.token });
-  const createdHook = hooks.json.webhooks.find((h) => h.name === 'Deploy hook');
-  assert.ok(createdHook?.token, 'webhook token missing');
+  assert.ok(hooks.json.webhooks.some((h) => h.name === 'Deploy hook'), 'created webhook not listed');
+  assert.ok(!('token' in hooks.json.webhooks[0]), 'webhook tokens must not leak through the list');
 
-  const delivered = await api('POST', `/api/social/hooks/${createdHook.token}`, { body: { content: 'Deployed from CI' } });
+  const delivered = await api('POST', endpoint.replace('/api/social', '/api/social'), { body: { content: 'Deployed from CI' } });
   assert.ok(delivered.status < 300, `hook delivery: ${JSON.stringify(delivered.json)}`);
   const channelFeed = await api('GET', `/api/servers/${labId}/channels/${labChannelId}/messages`, { token: state.alice.token });
   assert.ok(channelFeed.json.messages.some((m) => m.content === 'Deployed from CI'), 'webhook message not stored');
