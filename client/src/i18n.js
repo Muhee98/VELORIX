@@ -478,7 +478,7 @@ export function I18nProvider({ children }) {
     return { lang, dir, t, setLang: setLangState, isRTL: lang === 'ar' };
   }, [lang, dir]);
 
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+  return createElement(I18nContext.Provider, { value }, children);
 }
 
 export function useI18n() {
