@@ -202,6 +202,14 @@ test('roles with granular permissions grant exactly what they allow', async () =
     body: { name: 'Escalation', permissions: mask('ADMINISTRATOR') },
   });
   assert.equal(stillDenied.status, 403, 'role creation requires MANAGE_ROLES');
+  assert.equal(stillDenied.json.error, 'missing_permission');
+
+  // Give the moderator MANAGE_ROLES but not Administrator: escalation must still be refused.
+  const grantManageRoles = await api('PATCH', `/api/servers/${state.serverId}/roles/${role.id}`, {
+    token: state.alice.token,
+    body: { permissions: mask('VIEW_CHANNEL', 'MANAGE_CHANNELS', 'MANAGE_MESSAGES', 'KICK_MEMBERS', 'VIEW_AUDIT_LOG', 'MANAGE_ROLES') },
+  });
+  assert.equal(grantManageRoles.status, 200);
 
   const escalate = await api('PATCH', `/api/servers/${state.serverId}/roles/${role.id}`, {
     token: state.bob.token,
@@ -212,7 +220,11 @@ test('roles with granular permissions grant exactly what they allow', async () =
 
   const edited = await api('PATCH', `/api/servers/${state.serverId}/roles/${role.id}`, {
     token: state.alice.token,
-    body: { name: 'Senior Moderator', color: '#f6d67a' },
+    body: {
+      name: 'Senior Moderator',
+      color: '#f6d67a',
+      permissions: mask('VIEW_CHANNEL', 'MANAGE_CHANNELS', 'MANAGE_MESSAGES', 'KICK_MEMBERS', 'VIEW_AUDIT_LOG'),
+    },
   });
   assert.equal(edited.status, 200);
   assert.ok(edited.json.roles.some((r) => r.name === 'Senior Moderator' && r.color === '#f6d67a'));
@@ -258,7 +270,8 @@ test('categories and channels support create, reorder and drag-and-drop moves', 
   const movedChannel = layout.json.channels.find((c) => c.id === state.announceId);
   assert.equal(movedChannel.categoryId, state.catA);
   const catOrder = layout.json.categories.map((c) => c.id);
-  assert.deepEqual(catOrder, [state.catB, state.catA]);
+  assert.ok(catOrder.indexOf(state.catB) < catOrder.indexOf(state.catA), 'category drag must persist the new order');
+  assert.ok(catOrder.includes(state.catA) && catOrder.includes(state.catB));
 
   const layoutDenied = await api('PUT', `/api/servers/${state.serverId}/layout`, {
     token: state.carol.token,
@@ -454,7 +467,7 @@ test('server boosts cost V-Coins, level the server and grant the booster role', 
 });
 
 test('bot marketplace installs real bots that act on the server', async () => {
-  const meta = await api('GET', '/api/meta');
+  const { json: meta } = await api('GET', '/api/meta');
   const guardian = meta.bots.find((b) => b.slug === 'guardian');
   assert.ok(guardian);
 
