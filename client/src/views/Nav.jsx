@@ -37,6 +37,9 @@ export default function Nav({
   const [draftName, setDraftName] = useState('');
   const [busy, setBusy] = useState(false);
   const dragRef = useRef(null);
+  const scrollRef = useRef(null);
+  const touchTimer = useRef(null);
+  const touchDrag = useRef(null);
 
   const beginDrag = (payload) => {
     dragRef.current = payload;
@@ -182,6 +185,85 @@ export default function Nav({
 
   const railServers = servers.slice(0, RAIL_LIMIT);
 
+  /* Touch dragging: long-press a channel or category, then release over a target. */
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node || !canManageChannels) return undefined;
+
+    const onTouchStart = (event) => {
+      if (event.touches.length !== 1) return;
+      const row = event.target?.closest?.('[data-drag]');
+      if (!row) return;
+      const kind = row.dataset.drag;
+      const id = Number(row.dataset.id);
+      const item = kind === 'channel' ? channels.find((c) => c.id === id) : categories.find((c) => c.id === id);
+      if (!item) return;
+      clearTimeout(touchTimer.current);
+      touchDrag.current = null;
+      touchTimer.current = setTimeout(() => {
+        touchDrag.current = { kind, item };
+        beginDrag({ kind, item });
+        setDropTarget(null);
+        if (navigator.vibrate) navigator.vibrate(10);
+      }, 260);
+    };
+
+    const onTouchMove = (event) => {
+      if (!touchDrag.current) {
+        clearTimeout(touchTimer.current);
+        return;
+      }
+      event.preventDefault();
+      const touch = event.touches[0];
+      const target = document.elementFromPoint(touch.clientX, touch.clientY)?.closest?.('[data-drop]');
+      setDropTarget(target?.dataset.drop || null);
+    };
+
+    const finish = async (event) => {
+      clearTimeout(touchTimer.current);
+      const active = touchDrag.current;
+      touchDrag.current = null;
+      if (!active) return;
+      const touch = event.changedTouches?.[0];
+      const target = touch ? document.elementFromPoint(touch.clientX, touch.clientY)?.closest?.('[data-drop]') : null;
+      const key = target?.dataset.drop || '';
+      setDropTarget(null);
+      const [kind, rawId] = key.split(':');
+      const id = Number(rawId);
+      if (kind === 'channel') {
+        const targetChannel = channels.find((c) => c.id === id);
+        if (targetChannel) await onChannelDrop(targetChannel);
+        else endDrag();
+      } else if (kind === 'cat') {
+        const targetCategory = categories.find((c) => c.id === id);
+        if (targetCategory) await onCategoryDrop(targetCategory);
+        else endDrag();
+      } else if (kind === 'body') {
+        const targetCategory = categories.find((c) => c.id === id);
+        const current = dragRef.current;
+        endDrag();
+        if (targetCategory && current?.kind === 'channel') await moveChannel(current.item, targetCategory.id, null);
+      } else if (kind === 'uncat') {
+        await onUncategorizedDrop();
+      } else {
+        endDrag();
+      }
+    };
+
+    node.addEventListener('touchstart', onTouchStart, { passive: true });
+    node.addEventListener('touchmove', onTouchMove, { passive: false });
+    node.addEventListener('touchend', finish);
+    node.addEventListener('touchcancel', finish);
+    return () => {
+      clearTimeout(touchTimer.current);
+      node.removeEventListener('touchstart', onTouchStart);
+      node.removeEventListener('touchmove', onTouchMove);
+      node.removeEventListener('touchend', finish);
+      node.removeEventListener('touchcancel', finish);
+    };
+  }, [canManageChannels, channels, categories, onChannelDrop, onCategoryDrop, onUncategorizedDrop, moveChannel, beginDrag, endDrag]);
+
+
   const channelRow = (channel) => {
     const active = channel.id === activeChannelId;
     const dropKey = `channel:${channel.id}`;
@@ -190,6 +272,9 @@ export default function Nav({
         key={channel.id}
         type="button"
         draggable={canManageChannels}
+        data-drag="channel"
+        data-id={channel.id}
+        data-drop={dropKey}
         onDragStart={(e) => {
           e.dataTransfer.effectAllowed = 'move';
           beginDrag({ kind: 'channel', item: channel });
@@ -307,7 +392,7 @@ export default function Nav({
           ) : null}
         </div>
 
-        <div className="channel-scroll">
+        <div className="channel-scroll" ref={scrollRef}>
           {!server ? (
             <div className="sidebar-empty">
               <p>{t('noServers')}</p>
@@ -326,6 +411,7 @@ export default function Nav({
           {uncategorized.length ? (
             <div
               className={`channel-group ${dropTarget === 'uncat' ? 'drop-target' : ''}`}
+              data-drop="uncat"
               onDragOver={(e) => {
                 if (!canManageChannels || !dragRef.current) return;
                 e.preventDefault();
@@ -348,6 +434,9 @@ export default function Nav({
               <section key={category.id} className="channel-group">
                 <div
                   className={`category-head ${dropTarget === dropKey ? 'drop-target' : ''}`}
+                  data-drag="category"
+                  data-id={category.id}
+                  data-drop={dropKey}
                   draggable={canManageChannels}
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = 'move';
@@ -387,6 +476,7 @@ export default function Nav({
                 {!isCollapsed ? (
                   <div
                     className={`channel-group ${dropTarget === `body:${category.id}` ? 'drop-target' : ''}`}
+                    data-drop={`body:${category.id}`}
                     onDragOver={(e) => {
                       if (!canManageChannels || !dragRef.current) return;
                       e.preventDefault();
