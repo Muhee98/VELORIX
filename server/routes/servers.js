@@ -145,6 +145,61 @@ router.patch('/:id', loadServer('MANAGE_SERVER'), (req, res) => {
     fields.push('banner_file_id = ?');
     params.push(banner);
   }
+  if (req.body?.language !== undefined) {
+    fields.push('language = ?');
+    params.push(String(req.body.language) === 'ar' ? 'ar' : 'en');
+  }
+  if (req.body?.region !== undefined) {
+    fields.push('region = ?');
+    params.push(cleanText(req.body.region, 30) || 'auto');
+  }
+  if (req.body?.visibility !== undefined) {
+    const visibility = String(req.body.visibility) === 'public' ? 'public' : 'private';
+    fields.push('visibility = ?');
+    params.push(visibility);
+  }
+  if (req.body?.discoverable !== undefined) {
+    fields.push('discoverable = ?');
+    params.push(req.body.discoverable ? 1 : 0);
+  }
+  if (req.body?.verificationLevel !== undefined) {
+    const level = Math.trunc(Number(req.body.verificationLevel));
+    if (!Number.isFinite(level) || level < 0 || level > 3) {
+      throw httpError(400, 'invalid_verification', 'Verification level must be 0-3.');
+    }
+    fields.push('verification_level = ?');
+    params.push(level);
+  }
+  if (req.body?.welcomeMessage !== undefined) {
+    fields.push('welcome_message = ?');
+    params.push(cleanText(req.body.welcomeMessage, 300));
+  }
+  if (req.body?.goodbyeMessage !== undefined) {
+    fields.push('goodbye_message = ?');
+    params.push(cleanText(req.body.goodbyeMessage, 300));
+  }
+  if (req.body?.welcomeChannelId !== undefined) {
+    const channelId = req.body.welcomeChannelId === null ? null : Number(req.body.welcomeChannelId);
+    if (channelId !== null && !get('SELECT id FROM channels WHERE id = ? AND server_id = ?', [channelId, req.serverRow.id])) {
+      throw httpError(400, 'invalid_channel', 'Welcome channel not found.');
+    }
+    fields.push('welcome_channel_id = ?');
+    params.push(channelId);
+  }
+  if (req.body?.theme !== undefined) {
+    fields.push('theme = ?');
+    params.push(cleanText(req.body.theme, 30) || 'gold');
+  }
+  const background = resolveFileId(req.body?.backgroundFileId, req.user.id);
+  if (background !== undefined) {
+    fields.push('background_file_id = ?');
+    params.push(background);
+  }
+  if (req.body?.inviteAppearance !== undefined) {
+    const appearance = req.body.inviteAppearance && typeof req.body.inviteAppearance === 'object' ? req.body.inviteAppearance : {};
+    fields.push('invite_appearance = ?');
+    params.push(JSON.stringify(appearance).slice(0, 2000));
+  }
   if (!fields.length) return res.json(buildServerPayload(req.serverRow.id, req.user.id));
   params.push(req.serverRow.id);
   run(`UPDATE servers SET ${fields.join(', ')} WHERE id = ?`, params);
@@ -334,6 +389,14 @@ router.patch('/:id/roles/:roleId', loadServer('MANAGE_ROLES'), (req, res) => {
     fields.push('permissions = ?');
     params.push(String(requested));
   }
+  if (req.body?.icon !== undefined && !role.is_everyone) {
+    fields.push('icon = ?');
+    params.push(cleanText(req.body.icon, 8));
+  }
+  if (req.body?.mentionable !== undefined) {
+    fields.push('mentionable = ?');
+    params.push(req.body.mentionable ? 1 : 0);
+  }
   if (req.body?.position !== undefined && !role.is_everyone) {
     const pos = Math.trunc(Number(req.body.position));
     if (!Number.isFinite(pos) || pos < 0 || pos > 999) throw httpError(400, 'invalid_position');
@@ -520,10 +583,26 @@ router.post('/:id/categories', loadServer('MANAGE_CHANNELS'), (req, res) => {
 router.patch('/:id/categories/:categoryId', loadServer('MANAGE_CHANNELS'), (req, res) => {
   const category = get('SELECT * FROM categories WHERE id = ? AND server_id = ?', [Number(req.params.categoryId), req.serverRow.id]);
   if (!category) throw httpError(404, 'category_not_found');
-  const name = cleanText(req.body?.name, 60);
-  if (!name) throw httpError(400, 'invalid_name', 'Category name is required.');
-  run('UPDATE categories SET name = ? WHERE id = ?', [name, category.id]);
-  writeAudit(req.serverRow.id, req.user.id, 'category_update', name, {});
+  const fields = [];
+  const params = [];
+  if (req.body?.name !== undefined) {
+    const name = cleanText(req.body.name, 60);
+    if (!name) throw httpError(400, 'invalid_name', 'Category name is required.');
+    fields.push('name = ?');
+    params.push(name);
+  }
+  if (req.body?.icon !== undefined) {
+    fields.push('icon = ?');
+    params.push(cleanText(req.body.icon, 8));
+  }
+  if (req.body?.isPrivate !== undefined) {
+    fields.push('is_private = ?');
+    params.push(req.body.isPrivate ? 1 : 0);
+  }
+  if (!fields.length) return res.json(buildServerPayload(req.serverRow.id, req.user.id));
+  params.push(category.id);
+  run(`UPDATE categories SET ${fields.join(', ')} WHERE id = ?`, params);
+  writeAudit(req.serverRow.id, req.user.id, 'category_update', req.body?.name || category.name, { fields: fields.length });
   emitToServer(req.serverRow.id, { t: 'channel_update' });
   res.json(buildServerPayload(req.serverRow.id, req.user.id));
 });
@@ -589,6 +668,22 @@ router.patch('/:id/channels/:channelId', loadServer('MANAGE_CHANNELS'), (req, re
   if (req.body?.isPrivate !== undefined) {
     fields.push('is_private = ?');
     params.push(req.body.isPrivate ? 1 : 0);
+  }
+  if (req.body?.icon !== undefined) {
+    fields.push('icon = ?');
+    params.push(cleanText(req.body.icon, 8));
+  }
+  if (req.body?.description !== undefined) {
+    fields.push('description = ?');
+    params.push(cleanText(req.body.description, 300));
+  }
+  if (req.body?.slowmode !== undefined) {
+    const slowmode = Math.trunc(Number(req.body.slowmode));
+    if (!Number.isFinite(slowmode) || slowmode < 0 || slowmode > 21600) {
+      throw httpError(400, 'invalid_slowmode', 'Slow mode must be between 0 and 21600 seconds.');
+    }
+    fields.push('slowmode = ?');
+    params.push(slowmode);
   }
   if (!fields.length) return res.json(buildServerPayload(req.serverRow.id, req.user.id));
   params.push(channel.id);
