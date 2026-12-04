@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { I18nProvider } from './i18n.js';
 import App from './App.jsx';
 import './styles.css';
+import './views.css';
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
