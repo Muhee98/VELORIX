@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n.js';
 import { get, post, patch, put, del, uploadFile } from '../api.js';
 import { Modal, Icon, Avatar, Spinner, Empty, Switch, timeAgo } from '../components/ui.jsx';
+import { CustomizationTab, IntegrationsTab, SecurityTab, BoostRewardsTab } from './ServerSettingsExtra.jsx';
 
 const toBig = (v) => {
   try {
@@ -110,6 +111,10 @@ export default function ServerSettings({ server, meta, me, onClose, onRefresh, o
     { id: 'boosts', label: tx('Boosts', 'التعزيز'), icon: 'star' },
     { id: 'bots', label: tx('Bots', 'البوتات'), icon: 'bot' },
     { id: 'moderation', label: tx('Moderation', 'الإشراف'), icon: 'ban' },
+    { id: 'customization', label: tx('Customization', 'التخصيص'), icon: 'image' },
+    { id: 'integrations', label: tx('Integrations', 'التكاملات'), icon: 'link' },
+    { id: 'security', label: tx('Security', 'الأمان'), icon: 'lock' },
+    { id: 'boostRewards', label: tx('Boost rewards', 'مكافآت التعزيز'), icon: 'boost' },
     { id: 'audit', label: tx('Audit log', 'سجل التدقيق'), icon: 'list' },
   ];
 
@@ -147,6 +152,12 @@ export default function ServerSettings({ server, meta, me, onClose, onRefresh, o
         {srv && tab === 'invites' ? <InvitesTab server={server} run={run} busy={busy} tx={tx} /> : null}
         {srv && tab === 'boosts' ? <BoostsTab server={server} run={run} busy={busy} tx={tx} /> : null}
         {srv && tab === 'bots' ? <BotsTab server={server} run={run} busy={busy} tx={tx} mine={mine} /> : null}
+        {srv && tab === 'customization' ? <CustomizationTab server={server} notify={notify} onRefresh={onRefresh} /> : null}
+        {srv && tab === 'integrations' ? <IntegrationsTab server={server} notify={notify} /> : null}
+        {srv && tab === 'security' ? (
+          <SecurityTab server={server} me={me} notify={notify} onRefresh={onRefresh} onServerGone={onServerGone} />
+        ) : null}
+        {srv && tab === 'boostRewards' ? <BoostRewardsTab server={server} notify={notify} onRefresh={onRefresh} /> : null}
         {srv && tab === 'moderation' ? <ModerationTab server={server} run={run} busy={busy} tx={tx} /> : null}
         {srv && tab === 'audit' ? <AuditTab serverId={srv.id} tx={tx} notify={notify} /> : null}
       </section>
