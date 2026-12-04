@@ -21,6 +21,14 @@ export function httpError(status, code, message) {
   return err;
 }
 
+export function safeJson(value, fallback = {}) {
+  try {
+    return value ? JSON.parse(value) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function cleanText(value, max = 200) {
   if (value === undefined || value === null) return '';
   return String(value).replace(/\u0000/g, '').slice(0, max).trim();

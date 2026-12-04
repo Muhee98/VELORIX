@@ -99,6 +99,43 @@ function removeMembership(serverId, userId) {
   }
 }
 
+
+function categoryOverwritePayload(categoryId) {
+  return all('SELECT target_type, target_id, allow, deny FROM category_overwrites WHERE category_id = ?', [categoryId]).map((o) => ({
+    targetType: o.target_type,
+    targetId: o.target_id,
+    allow: String(o.allow),
+    deny: String(o.deny),
+  }));
+}
+
+function applyOverwriteSet({ categoryId, serverId, body, perms }) {
+  const incoming = Array.isArray(body?.overwrites) ? body.overwrites : [];
+  const roleIds = new Set(all('SELECT id FROM roles WHERE server_id = ?', [serverId]).map((r) => r.id));
+  const memberIds = new Set(all('SELECT user_id FROM server_members WHERE server_id = ?', [serverId]).map((r) => r.user_id));
+  const rows = [];
+  for (const entry of incoming) {
+    const targetType = entry?.targetType === 'member' ? 'member' : 'role';
+    const targetId = Number(entry?.targetId);
+    if (!Number.isFinite(targetId)) throw httpError(400, 'invalid_target', 'Invalid permission target.');
+    if (targetType === 'role' && !roleIds.has(targetId)) throw httpError(400, 'invalid_target', 'Unknown role.');
+    if (targetType === 'member' && !memberIds.has(targetId)) throw httpError(400, 'invalid_target', 'Unknown member.');
+    const allow = parsePermissions(entry?.allow ?? 0);
+    const deny = parsePermissions(entry?.deny ?? 0);
+    if ((allow & deny) !== 0n) throw httpError(400, 'invalid_overwrite', 'A permission cannot be both allowed and denied.');
+    if ((allow & ~perms) !== 0n) throw httpError(403, 'permission_escalation', 'You cannot grant permissions you do not have.');
+    rows.push({ targetType, targetId, allow: String(allow), deny: String(deny) });
+  }
+  transaction(() => {
+    run('DELETE FROM category_overwrites WHERE category_id = ?', [categoryId]);
+    for (const row of rows) {
+      run('INSERT INTO category_overwrites (category_id, target_type, target_id, allow, deny) VALUES (?,?,?,?,?)', [
+        categoryId, row.targetType, row.targetId, row.allow, row.deny,
+      ]);
+    }
+  });
+}
+
 /* ---------------------------------- servers -------------------------------- */
 
 router.use(requireAuth);
