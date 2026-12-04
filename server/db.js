@@ -559,6 +559,76 @@ function seed() {
   }
 }
 
+function columnExists(table, column) {
+  const rows = all(`PRAGMA table_info(${table})`);
+  return rows.some((r) => String(r.name) === column);
+}
+
+/**
+ * Adds columns introduced after the first release so an existing sqlite file
+ * keeps working. New tables are covered by CREATE TABLE IF NOT EXISTS above.
+ */
+const COLUMN_MIGRATIONS = [
+  ['users', 'status', "TEXT NOT NULL DEFAULT 'online'"],
+  ['users', 'custom_status', "TEXT NOT NULL DEFAULT ''"],
+  ['users', 'privacy', "TEXT NOT NULL DEFAULT '{}'"],
+  ['users', 'notification_prefs', "TEXT NOT NULL DEFAULT '{}'"],
+  ['users', 'decoration', "TEXT NOT NULL DEFAULT ''"],
+  ['servers', 'language', "TEXT NOT NULL DEFAULT 'en'"],
+  ['servers', 'region', "TEXT NOT NULL DEFAULT 'auto'"],
+  ['servers', 'visibility', "TEXT NOT NULL DEFAULT 'private'"],
+  ['servers', 'discoverable', 'INTEGER NOT NULL DEFAULT 0'],
+  ['servers', 'verified', 'INTEGER NOT NULL DEFAULT 0'],
+  ['servers', 'verification_level', 'INTEGER NOT NULL DEFAULT 0'],
+  ['servers', 'welcome_message', "TEXT NOT NULL DEFAULT ''"],
+  ['servers', 'goodbye_message', "TEXT NOT NULL DEFAULT ''"],
+  ['servers', 'welcome_channel_id', 'INTEGER'],
+  ['servers', 'theme', "TEXT NOT NULL DEFAULT 'gold'"],
+  ['servers', 'background_file_id', 'INTEGER'],
+  ['servers', 'invite_appearance', "TEXT NOT NULL DEFAULT '{}'"],
+  ['servers', 'boost_testing', 'INTEGER NOT NULL DEFAULT 1'],
+  ['roles', 'icon', "TEXT NOT NULL DEFAULT ''"],
+  ['roles', 'mentionable', 'INTEGER NOT NULL DEFAULT 1'],
+  ['categories', 'icon', "TEXT NOT NULL DEFAULT ''"],
+  ['categories', 'is_private', 'INTEGER NOT NULL DEFAULT 0'],
+  ['channels', 'icon', "TEXT NOT NULL DEFAULT ''"],
+  ['channels', 'description', "TEXT NOT NULL DEFAULT ''"],
+  ['channels', 'slowmode', 'INTEGER NOT NULL DEFAULT 0'],
+  ['messages', 'reply_to', 'INTEGER'],
+  ['messages', 'pinned', 'INTEGER NOT NULL DEFAULT 0'],
+];
+
+function migrateColumns() {
+  for (const [table, column, ddl] of COLUMN_MIGRATIONS) {
+    if (!columnExists(table, column)) {
+      raw.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+    }
+  }
+}
+
+function seedShop() {
+  const count = get('SELECT COUNT(*) AS c FROM shop_items');
+  if (count && count.c > 0) return;
+  const items = [
+    { slug: 'badge-gold', name: 'Gold Laurel Badge', name_ar: 'شارة الغار الذهبية', kind: 'badge', price: 400, value: 'GOLD_LAUREL', icon: '🏅' },
+    { slug: 'badge-founder', name: 'Founder Badge', name_ar: 'شارة المؤسس', kind: 'badge', price: 1200, value: 'FOUNDER', icon: '👑' },
+    { slug: 'deco-aurum', name: 'Aurum Profile Frame', name_ar: 'إطار أوروم', kind: 'decoration', price: 650, value: 'aurum', icon: '🖼️' },
+    { slug: 'deco-noir', name: 'Noir Profile Frame', name_ar: 'إطار نوار', kind: 'decoration', price: 650, value: 'noir', icon: '🌑' },
+    { slug: 'effect-shimmer', name: 'Shimmer Name Effect', name_ar: 'تأثير اللمعان', kind: 'effect', price: 900, value: 'shimmer', icon: '✨' },
+    { slug: 'theme-obsidian', name: 'Obsidian Server Theme', name_ar: 'ثيم أوبسيديان', kind: 'theme', price: 1500, value: 'obsidian', icon: '🎨', min_boost_level: 1 },
+    { slug: 'theme-royal', name: 'Royal Gold Server Theme', name_ar: 'ثيم الذهب الملكي', kind: 'theme', price: 2500, value: 'royal', icon: '👑', min_boost_level: 2 },
+    { slug: 'deco-server-banner', name: 'Server Banner Frame', name_ar: 'إطار بانر السيرفر', kind: 'server', price: 1100, value: 'banner-frame', icon: '🏰', min_boost_level: 1 },
+  ];
+  const ts = now();
+  for (const item of items) {
+    run(
+      'INSERT INTO shop_items (slug, name, name_ar, kind, price, value, icon, min_boost_level, active) VALUES (?,?,?,?,?,?,?,?,1)',
+      [item.slug, item.name, item.name_ar, item.kind, item.price, item.value, item.icon, item.min_boost_level || 0]
+    );
+  }
+  void ts;
+}
+
 function bindable(params) {
   return params.map((p) => {
     if (p === undefined || p === null) return null;
