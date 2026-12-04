@@ -882,4 +882,111 @@ router.get('/:id/search', loadServer(), (req, res) => {
   });
 });
 
+
+/* --------------------------- ownership and extras -------------------------- */
+
+router.post('/:id/transfer', loadServer(), (req, res) => {
+  if (req.serverRow.owner_id !== req.user.id) {
+    throw httpError(403, 'owner_only', 'Only the server owner can transfer ownership.');
+  }
+  const targetId = Number(req.body?.userId);
+  if (!Number.isFinite(targetId) || targetId === req.user.id) {
+    throw httpError(400, 'invalid_target', 'Choose another member to transfer ownership to.');
+  }
+  const member = get('SELECT * FROM server_members WHERE server_id = ? AND user_id = ?', [req.serverRow.id, targetId]);
+  if (!member) throw httpError(404, 'member_not_found', 'That user is not a member of this server.');
+  transaction(() => {
+    run('UPDATE servers SET owner_id = ? WHERE id = ?', [targetId, req.serverRow.id]);
+    writeAudit(req.serverRow.id, req.user.id, 'ownership_transfer', '', { to: targetId });
+  });
+  notifyUser(targetId, {
+    kind: 'ownership',
+    title: 'Server ownership transferred',
+    body: `You now own ${req.serverRow.name}.`,
+    serverId: req.serverRow.id,
+  });
+  emitToServer(req.serverRow.id, { t: 'server_update' });
+  res.json(buildServerPayload(req.serverRow.id, req.user.id));
+});
+
+router.post('/:id/channels/:channelId/duplicate', loadServer('MANAGE_CHANNELS'), (req, res) => {
+  const channel = get('SELECT * FROM channels WHERE id = ? AND server_id = ?', [Number(req.params.channelId), req.serverRow.id]);
+  if (!channel) throw httpError(404, 'channel_not_found', 'Channel not found.');
+  const pos = Number(
+    get('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM channels WHERE server_id = ? AND category_id IS ?', [req.serverRow.id, channel.category_id]).p
+  );
+  const name = cleanText(`${channel.name}-copy`, 60);
+  let newId = null;
+  transaction(() => {
+    const result = run(
+      `INSERT INTO channels (server_id, category_id, name, type, position, topic, is_private, icon, description, slowmode, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      [req.serverRow.id, channel.category_id, name, channel.type, pos, channel.topic, channel.is_private, channel.icon || '', channel.description || '', channel.slowmode || 0, Date.now()]
+    );
+    newId = result.lastId;
+    for (const o of all('SELECT * FROM channel_overwrites WHERE channel_id = ?', [channel.id])) {
+      run('INSERT INTO channel_overwrites (channel_id, target_type, target_id, allow, deny) VALUES (?,?,?,?,?)', [
+        newId, o.target_type, o.target_id, o.allow, o.deny,
+      ]);
+    }
+    writeAudit(req.serverRow.id, req.user.id, 'channel_duplicate', channel.name, {});
+  });
+  emitToServer(req.serverRow.id, { t: 'channel_update' });
+  res.status(201).json({ channelId: newId, ...buildServerPayload(req.serverRow.id, req.user.id) });
+});
+
+/* ------------------------- category permission sets ------------------------ */
+
+router.get('/:id/categories/:categoryId/overwrites', loadServer('MANAGE_CHANNELS'), (req, res) => {
+  const category = get('SELECT * FROM categories WHERE id = ? AND server_id = ?', [Number(req.params.categoryId), req.serverRow.id]);
+  if (!category) throw httpError(404, 'category_not_found');
+  res.json({ overwrites: categoryOverwritePayload(category.id) });
+});
+
+router.put('/:id/categories/:categoryId/overwrites', loadServer('MANAGE_CHANNELS'), (req, res) => {
+  const category = get('SELECT * FROM categories WHERE id = ? AND server_id = ?', [Number(req.params.categoryId), req.serverRow.id]);
+  if (!category) throw httpError(404, 'category_not_found');
+  applyOverwriteSet({ categoryId: category.id, serverId: req.serverRow.id, body: req.body, perms: req.perms });
+  writeAudit(req.serverRow.id, req.user.id, 'category_overwrite', category.name, {});
+  emitToServer(req.serverRow.id, { t: 'channel_update' });
+  res.json({ overwrites: categoryOverwritePayload(category.id), ...buildServerPayload(req.serverRow.id, req.user.id) });
+});
+
+router.post('/:id/categories/:categoryId/sync', loadServer('MANAGE_CHANNELS'), (req, res) => {
+  const category = get('SELECT * FROM categories WHERE id = ? AND server_id = ?', [Number(req.params.categoryId), req.serverRow.id]);
+  if (!category) throw httpError(404, 'category_not_found');
+  const children = all('SELECT id FROM channels WHERE server_id = ? AND category_id = ?', [req.serverRow.id, category.id]);
+  const rows = all('SELECT * FROM category_overwrites WHERE category_id = ?', [category.id]);
+  transaction(() => {
+    for (const child of children) {
+      run('DELETE FROM channel_overwrites WHERE channel_id = ?', [child.id]);
+      for (const o of rows) {
+        run('INSERT INTO channel_overwrites (channel_id, target_type, target_id, allow, deny) VALUES (?,?,?,?,?)', [
+          child.id, o.target_type, o.target_id, o.allow, o.deny,
+        ]);
+      }
+    }
+    writeAudit(req.serverRow.id, req.user.id, 'category_sync', category.name, { channels: children.length });
+  });
+  emitToServer(req.serverRow.id, { t: 'channel_update' });
+  res.json({ synced: children.length, ...buildServerPayload(req.serverRow.id, req.user.id) });
+});
+
+/* ---------------------------- invite usage view --------------------------- */
+
+router.get('/:id/invites/history', loadServer('MANAGE_INVITES'), (req, res) => {
+  const rows = all(
+    `SELECT i.*, u.username AS creator_username, u.display_name AS creator_name
+     FROM invites i LEFT JOIN users u ON u.id = i.created_by
+     WHERE i.server_id = ? ORDER BY i.id DESC`,
+    [req.serverRow.id]
+  );
+  res.json({
+    invites: rows.map((row) => ({
+      ...invitePayload(row),
+      creator: row.creator_username ? { username: row.creator_username, displayName: row.creator_name } : null,
+    })),
+  });
+});
+
 export default router;
