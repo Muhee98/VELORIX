@@ -736,7 +736,8 @@ test('social routes: profile settings, DMs, safety tools, shop and discovery', a
   assert.equal(boostTesting.status, 200);
   const history = await api('GET', `/api/social/servers/${labId}/boost-history`, { token: state.alice.token });
   assert.equal(history.status, 200);
-  assert.ok(Array.isArray(history.json.boosts));
+  assert.ok(Array.isArray(history.json.history), 'boost history must be listed');
+  assert.equal(history.json.testing, true, 'testing mode must be reflected');
 
   /* V-Coins: rewards are idempotent per period, shop purchases are real */
   const reward = await api('POST', '/api/social/me/rewards/daily', { token: state.bob.token, body: {} });
