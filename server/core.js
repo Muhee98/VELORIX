@@ -222,6 +222,9 @@ export function channelPayload(row, viewerId, { includeOverwrites = false } = {}
     categoryId: row.category_id ?? null,
     position: row.position,
     topic: row.topic || '',
+    icon: row.icon || '',
+    description: row.description || '',
+    slowmode: row.slowmode || 0,
     isPrivate: !!row.is_private,
     canView: has(channelPerms, 'VIEW_CHANNEL'),
     canSend: has(channelPerms, 'SEND_MESSAGES'),
@@ -255,6 +258,8 @@ export function messagePayload(row, viewerId) {
     content: row.content,
     createdAt: row.created_at,
     editedAt: row.edited_at || null,
+    replyTo: row.reply_to || null,
+    pinned: !!row.pinned,
     author: publicUser(author),
     attachment,
     reactions: reactions.map((r) => ({ emoji: r.emoji, count: Number(r.count), me: mine.has(r.emoji) })),
@@ -276,6 +281,9 @@ export function memberPayload(serverId, row) {
     bio: user.bio || '',
     roleIds: memberRoleIds(serverId, row.user_id),
     timeoutUntil: row.timeout_until || 0,
+    status: user.status || 'offline',
+    customStatus: user.custom_status || '',
+    decoration: user.decoration || '',
     joinedAt: row.joined_at,
   };
 }
@@ -318,6 +326,8 @@ export function buildServerPayload(serverId, viewerId) {
     permissions: String(r.permissions),
     isEveryone: !!r.is_everyone,
     isBooster: !!r.is_booster,
+    icon: r.icon || '',
+    mentionable: !!r.mentionable,
     memberCount: r.is_everyone
       ? Number(get('SELECT COUNT(*) AS c FROM server_members WHERE server_id = ?', [serverId]).c)
       : roleMemberCounts.get(r.id) || 0,
@@ -327,6 +337,8 @@ export function buildServerPayload(serverId, viewerId) {
     id: c.id,
     name: c.name,
     position: c.position,
+    icon: c.icon || '',
+    isPrivate: !!c.is_private,
   }));
 
   const members = all('SELECT * FROM server_members WHERE server_id = ? ORDER BY joined_at ASC', [serverId])
@@ -377,6 +389,19 @@ export function buildServerPayload(serverId, viewerId) {
       memberCount: members.length,
       createdAt: server.created_at,
       invite: invitePayload(primaryInvite(serverId)),
+      language: server.language || 'en',
+      region: server.region || 'auto',
+      visibility: server.visibility || 'private',
+      discoverable: !!server.discoverable,
+      verified: !!server.verified,
+      verificationLevel: server.verification_level || 0,
+      welcomeMessage: server.welcome_message || '',
+      goodbyeMessage: server.goodbye_message || '',
+      welcomeChannelId: server.welcome_channel_id ?? null,
+      theme: server.theme || 'gold',
+      backgroundUrl: server.background_file_id ? `/api/files/${server.background_file_id}` : null,
+      inviteAppearance: safeJson(server.invite_appearance),
+      boostTesting: !!server.boost_testing,
     },
     me: {
       id: viewerId,

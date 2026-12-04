@@ -173,23 +173,31 @@ export function channelPermissions(serverId, userId, channelId) {
   const channel = get('SELECT * FROM channels WHERE id = ? AND server_id = ?', [channelId, serverId]);
   if (!channel) return { ...base, channelPerms: 0n, channel: null };
 
-  const overwrites = all('SELECT * FROM channel_overwrites WHERE channel_id = ?', [channelId]);
+  const categoryOverwrites = channel.category_id
+    ? all('SELECT * FROM category_overwrites WHERE category_id = ?', [channel.category_id])
+    : [];
+  const channelOverwrites = all('SELECT * FROM channel_overwrites WHERE channel_id = ?', [channelId]);
+  const overwrites = [...categoryOverwrites, ...channelOverwrites];
   let perms = base.perms;
   const everyone = everyoneRole(serverId);
   if (everyone) {
-    const ow = overwrites.find((o) => o.target_type === 'role' && o.target_id === everyone.id);
-    if (ow) perms = (perms & ~toBig(ow.deny)) | toBig(ow.allow);
+    for (const ow of overwrites) {
+      if (ow.target_type === 'role' && ow.target_id === everyone.id) perms = (perms & ~toBig(ow.deny)) | toBig(ow.allow);
+    }
   }
   const roleIds = new Set(memberRoleIds(serverId, userId));
   for (const ow of overwrites) {
     if (ow.target_type !== 'role' || !roleIds.has(ow.target_id)) continue;
     perms = (perms & ~toBig(ow.deny)) | toBig(ow.allow);
   }
-  const memberOw = overwrites.find((o) => o.target_type === 'member' && o.target_id === userId);
-  if (memberOw) perms = (perms & ~toBig(memberOw.deny)) | toBig(memberOw.allow);
+  for (const ow of overwrites) {
+    if (ow.target_type !== 'member' || ow.target_id !== userId) continue;
+    perms = (perms & ~toBig(ow.deny)) | toBig(ow.allow);
+  }
 
-  if (channel.is_private) {
-    // Private channels require an explicit allow from a role or the member.
+  const category = channel.category_id ? get('SELECT is_private FROM categories WHERE id = ?', [channel.category_id]) : null;
+  if (channel.is_private || (category && category.is_private)) {
+    // Private channels/categories require an explicit allow from a role or the member.
     const allowBits = overwrites.reduce((acc, o) => acc | toBig(o.allow), 0n);
     if ((allowBits & P.VIEW_CHANNEL) === 0n) perms &= ~P.VIEW_CHANNEL;
   }
