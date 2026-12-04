@@ -335,11 +335,9 @@ export function buildServerPayload(serverId, viewerId) {
 
   const boostRows = all('SELECT b.user_id, u.display_name, u.username FROM boosts b JOIN users u ON u.id = b.user_id WHERE b.server_id = ?', [serverId]);
 
-  const installedBots = all(
-    `SELECT sb.id AS install_id, sb.installed_at, sb.config, b.* FROM server_bots sb JOIN bots b ON b.id = sb.bot_id WHERE sb.server_id = ? ORDER BY sb.id ASC`,
-    [serverId]
-  ).map((b) => ({
-    installId: b.install_id,
+  const installedRows = all('SELECT bot_id, id AS install_id, installed_at FROM server_bots WHERE server_id = ?', [serverId]);
+  const installedMap = new Map(installedRows.map((r) => [r.bot_id, r]));
+  const botCatalogue = all('SELECT * FROM bots ORDER BY category ASC, name ASC').map((b) => ({
     id: b.id,
     slug: b.slug,
     name: b.name,
@@ -347,7 +345,9 @@ export function buildServerPayload(serverId, viewerId) {
     description: b.description,
     category: b.category,
     features: JSON.parse(b.features || '[]'),
-    installedAt: b.installed_at,
+    installed: installedMap.has(b.id),
+    installId: installedMap.get(b.id)?.install_id ?? null,
+    installedAt: installedMap.get(b.id)?.installed_at ?? null,
   }));
 
   const invites = has(perms, 'MANAGE_INVITES') || has(perms, 'CREATE_INVITES') || isOwner
@@ -403,7 +403,7 @@ export function buildServerPayload(serverId, viewerId) {
     categories,
     channels,
     members,
-    bots: installedBots,
+    bots: botCatalogue,
     boosts: {
       count: boostRows.length,
       level: server.boost_level,

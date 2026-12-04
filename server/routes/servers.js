@@ -494,7 +494,14 @@ router.get('/:id/bans', loadServer('BAN_MEMBERS'), (req, res) => {
     req.serverRow.id,
   ]);
   res.json({
-    bans: bans.map((b) => ({ userId: b.user_id, username: b.username, displayName: b.display_name, reason: b.reason, createdAt: b.created_at })),
+    bans: bans.map((b) => ({
+      userId: b.user_id,
+      username: b.username,
+      displayName: b.display_name,
+      reason: b.reason,
+      createdAt: b.created_at,
+      user: publicUser(get('SELECT * FROM users WHERE id = ?', [b.user_id])),
+    })),
   });
 });
 
