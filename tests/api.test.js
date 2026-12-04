@@ -603,3 +603,159 @@ test('leaving a server removes access but keeps the account', async () => {
   const missing = await api('GET', `/api/servers/${state.serverId}`, { token: state.alice.token });
   assert.equal(missing.status, 404);
 });
+
+test('social routes: profile settings, DMs, safety tools, shop and discovery', async () => {
+  /* profile, privacy and account security */
+  const settings = await api('GET', '/api/social/me/settings', { token: state.alice.token });
+  assert.equal(settings.status, 200);
+  assert.ok(settings.json.profile, 'settings must include the profile');
+
+  const profile = await api('PATCH', '/api/social/me/profile', {
+    token: state.alice.token,
+    body: { status: 'idle', customStatus: 'Building VELORIX', bio: 'Founder' },
+  });
+  assert.equal(profile.status, 200);
+  assert.equal(profile.json.profile.status, 'idle');
+  assert.equal(profile.json.profile.customStatus, 'Building VELORIX');
+
+  const badStatus = await api('PATCH', '/api/social/me/profile', { token: state.alice.token, body: { status: 'invisible' } });
+  assert.equal(badStatus.status, 400);
+
+  const privacy = await api('PATCH', '/api/social/me/privacy', { token: state.alice.token, body: { allowDmsFrom: 'everyone' } });
+  assert.equal(privacy.status, 200);
+  assert.equal(privacy.json.privacy.allowDmsFrom, 'everyone');
+
+  const wrongPassword = await api('POST', '/api/social/me/password', {
+    token: state.alice.token,
+    body: { currentPassword: 'nope', newPassword: 'VelorixPass2' },
+  });
+  assert.equal(wrongPassword.status, 401);
+  const sessions = await api('GET', '/api/social/me/sessions', { token: state.alice.token });
+  assert.equal(sessions.status, 200);
+  assert.ok(Array.isArray(sessions.json.sessions));
+
+  /* direct messages */
+  const dm = await api('POST', '/api/social/dms', { token: state.alice.token, body: { userId: state.bob.user.id } });
+  assert.ok(dm.status < 300, `open dm: ${JSON.stringify(dm.json)}`);
+  const dmId = dm.json.dm?.id ?? dm.json.channel?.id ?? dm.json.id;
+  assert.ok(dmId, 'dm id missing');
+
+  const sent = await api('POST', `/api/social/dms/${dmId}/messages`, { token: state.alice.token, body: { content: 'Hey Bob' } });
+  assert.ok(sent.status < 300, `send dm: ${JSON.stringify(sent.json)}`);
+
+  const thread = await api('GET', `/api/social/dms/${dmId}/messages`, { token: state.bob.token });
+  assert.equal(thread.status, 200);
+  assert.ok(thread.json.messages.some((m) => m.content === 'Hey Bob'));
+
+  const outsider = await api('GET', `/api/social/dms/${dmId}/messages`, { token: state.carol.token });
+  assert.equal(outsider.status, 403, 'non-members must not read a DM thread');
+
+  /* a fresh server for safety, integration and boost tooling */
+  const created = await api('POST', '/api/servers', { token: state.alice.token, body: { name: 'Safety Lab' } });
+  assert.equal(created.status, 201, JSON.stringify(created.json));
+  const lab = created.json.server ?? created.json;
+  const labId = lab.id;
+  const detail = await api('GET', `/api/servers/${labId}`, { token: state.alice.token });
+  const labChannelId = detail.json.channels.find((c) => c.type === 'text').id;
+  const labEveryoneId = detail.json.roles.find((r) => r.isEveryone).id;
+
+  const customized = await api('PATCH', `/api/servers/${labId}`, {
+    token: state.alice.token,
+    body: { welcomeMessage: 'Welcome {user}!', theme: 'gold', visibility: 'public', discoverable: true, verificationLevel: 1 },
+  });
+  assert.equal(customized.status, 200, JSON.stringify(customized.json));
+  const reloaded = await api('GET', `/api/servers/${labId}`, { token: state.alice.token });
+  assert.equal(reloaded.json.server.theme, 'gold');
+  assert.equal(reloaded.json.server.welcomeMessage, 'Welcome {user}!');
+  assert.equal(Number(reloaded.json.server.verificationLevel), 1);
+
+  /* automod + warnings + reports */
+  const automod = await api('PATCH', `/api/social/servers/${labId}/automod`, {
+    token: state.alice.token,
+    body: { spam: true, links: true, invites: true, blockedWords: ['badword'] },
+  });
+  assert.equal(automod.status, 200, JSON.stringify(automod.json));
+  assert.equal(automod.json.automod.spam, true);
+
+  const warn = await api('POST', `/api/social/servers/${labId}/warnings`, {
+    token: state.alice.token,
+    body: { userId: state.bob.user.id, reason: 'Spam test' },
+  });
+  assert.ok(warn.status < 300, `warn: ${JSON.stringify(warn.json)}`);
+
+  const moderation = await api('GET', `/api/social/servers/${labId}/moderation`, { token: state.alice.token });
+  assert.equal(moderation.status, 200);
+  assert.ok(moderation.json.warnings.some((w) => w.reason === 'Spam test'));
+
+  const report = await api('POST', `/api/social/servers/${labId}/reports`, {
+    token: state.bob.token,
+    body: { targetUserId: state.alice.user.id, reason: 'Testing reports' },
+  });
+  assert.ok(report.status < 300, `report: ${JSON.stringify(report.json)}`);
+
+  const forbiddenAutomod = await api('PATCH', `/api/social/servers/${labId}/automod`, { token: state.bob.token, body: { spam: false } });
+  assert.equal(forbiddenAutomod.status, 403, 'members without permission cannot change automod');
+
+  /* webhooks deliver real messages into a channel */
+  const hook = await api('POST', `/api/social/servers/${labId}/webhooks`, {
+    token: state.alice.token,
+    body: { name: 'Deploy hook', channelId: labChannelId },
+  });
+  assert.ok(hook.status < 300, `webhook: ${JSON.stringify(hook.json)}`);
+  const hooks = await api('GET', `/api/social/servers/${labId}/webhooks`, { token: state.alice.token });
+  const createdHook = hooks.json.webhooks.find((h) => h.name === 'Deploy hook');
+  assert.ok(createdHook?.token, 'webhook token missing');
+
+  const delivered = await api('POST', `/api/social/hooks/${createdHook.token}`, { body: { content: 'Deployed from CI' } });
+  assert.ok(delivered.status < 300, `hook delivery: ${JSON.stringify(delivered.json)}`);
+  const channelFeed = await api('GET', `/api/servers/${labId}/channels/${labChannelId}/messages`, { token: state.alice.token });
+  assert.ok(channelFeed.json.messages.some((m) => m.content === 'Deployed from CI'), 'webhook message not stored');
+
+  /* category permission overrides */
+  const category = await api('POST', `/api/servers/${labId}/categories`, { token: state.alice.token, body: { name: 'Private zone', isPrivate: true } });
+  assert.ok(category.status < 300, `category: ${JSON.stringify(category.json)}`);
+  const categoryId = category.json.category?.id ?? category.json.id;
+  const overwrites = await api('PUT', `/api/servers/${labId}/categories/${categoryId}/overwrites`, {
+    token: state.alice.token,
+    body: { overwrites: [{ targetType: 'role', targetId: labEveryoneId, allow: '0', deny: mask('VIEW_CHANNELS') }] },
+  });
+  assert.equal(overwrites.status, 200, JSON.stringify(overwrites.json));
+  const storedOverwrites = await api('GET', `/api/servers/${labId}/categories/${categoryId}/overwrites`, { token: state.alice.token });
+  assert.ok(storedOverwrites.json.overwrites.some((o) => o.targetId === labEveryoneId));
+
+  /* boosts: explicit testing mode, real history */
+  const boostTesting = await api('PATCH', `/api/social/servers/${labId}/boost-testing`, { token: state.alice.token, body: { enabled: true } });
+  assert.equal(boostTesting.status, 200);
+  const history = await api('GET', `/api/social/servers/${labId}/boost-history`, { token: state.alice.token });
+  assert.equal(history.status, 200);
+  assert.ok(Array.isArray(history.json.boosts));
+
+  /* V-Coins: rewards are idempotent per period, shop purchases are real */
+  const reward = await api('POST', '/api/social/me/rewards/daily', { token: state.bob.token, body: {} });
+  assert.equal(reward.status, 200, JSON.stringify(reward.json));
+  const again = await api('POST', '/api/social/me/rewards/daily', { token: state.bob.token, body: {} });
+  assert.ok(again.status !== 200, 'daily reward must not pay twice in one day');
+
+  const shop = await api('GET', '/api/social/shop', { token: state.bob.token });
+  assert.equal(shop.status, 200);
+  assert.ok(shop.json.items.length >= 1, 'shop needs seeded items');
+  const affordable = shop.json.items.filter((i) => i.price <= (shop.json.balance ?? 0)).sort((a, b) => a.price - b.price)[0];
+  if (affordable) {
+    const buy = await api('POST', `/api/social/shop/${affordable.slug}/buy`, { token: state.bob.token, body: {} });
+    assert.ok(buy.status < 300, `buy: ${JSON.stringify(buy.json)}`);
+    const inventory = await api('GET', '/api/social/me/inventory', { token: state.bob.token });
+    assert.ok(inventory.json.items.some((i) => i.slug === affordable.slug), 'purchase missing from inventory');
+    const broke = await api('POST', `/api/social/shop/${affordable.slug}/buy`, { token: state.carol.token, body: {} });
+    assert.ok(broke.status >= 400, 'purchase without balance must fail');
+  }
+
+  /* discovery lists the public server and lets others join */
+  const discover = await api('GET', '/api/social/discover?q=Safety', { token: state.carol.token });
+  assert.equal(discover.status, 200);
+  const listed = (discover.json.servers || discover.json.items || []).find((s) => s.id === labId);
+  assert.ok(listed, 'public server missing from discovery');
+  const joined = await api('POST', `/api/social/discover/${labId}/join`, { token: state.carol.token, body: {} });
+  assert.ok(joined.status < 300, `discover join: ${JSON.stringify(joined.json)}`);
+  const carolSees = await api('GET', `/api/servers/${labId}`, { token: state.carol.token });
+  assert.equal(carolSees.status, 200);
+});
