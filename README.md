@@ -36,11 +36,12 @@ All JSON. Authenticated routes expect `Authorization: Bearer <token>`.
 `GET /api/health` → `200`
 
 ```json
-{ "ok": true, "app": "VELORIX", "time": 1796410162039 }
+{ "ok": true, "status": 200, "app": "VELORIX", "time": 1796410162039 }
 ```
 
-The health payload contains **only** `ok` (boolean), `app` (string) and `time` (epoch ms).
-There is no `status` field — use the HTTP status code for liveness checks.
+The health payload contains `ok` (boolean), `status` (the mirrored HTTP status code, `200` when
+healthy), `app` (string) and `time` (epoch ms). Probes may read either the HTTP status code or the
+`status` field.
 
 `GET /api/meta` → `200` — permission catalogue, bot marketplace, boost tiers and permission groups.
 

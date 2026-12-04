@@ -32,7 +32,9 @@ app.use((req, res, next) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, app: 'VELORIX', time: Date.now() });
+  // `status` mirrors the HTTP status code so probes that only read the body
+  // still get a machine-readable liveness signal.
+  res.json({ ok: true, status: res.statusCode, app: 'VELORIX', time: Date.now() });
 });
 
 app.get('/api/meta', (req, res) => {
