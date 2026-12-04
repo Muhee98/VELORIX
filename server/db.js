@@ -43,6 +43,9 @@ CREATE TABLE IF NOT EXISTS files (
   mime TEXT NOT NULL DEFAULT 'application/octet-stream',
   size INTEGER NOT NULL DEFAULT 0,
   data TEXT NOT NULL,
+  scope TEXT NOT NULL DEFAULT 'public',
+  server_id INTEGER,
+  channel_id INTEGER,
   created_at INTEGER NOT NULL
 );
 
