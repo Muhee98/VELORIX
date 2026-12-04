@@ -251,7 +251,7 @@ router.post('/join/:code', (req, res) => {
   });
   emitToServer(serverId, { t: 'member_update' });
   handleBotEvent(serverId, 'member_join', { mention: `<@${req.user.id}>`, serverName: server.name });
-  res.json(buildServerPayload(serverId, req.user.id));
+  res.status(201).json(buildServerPayload(serverId, req.user.id));
 });
 
 router.get('/:id/invites', loadServer(), (req, res) => {
@@ -687,6 +687,15 @@ router.get('/:id/audit', loadServer('VIEW_AUDIT_LOG'), (req, res) => {
 
 /* ---------------------------------- boosts --------------------------------- */
 
+function boostResponse(serverId, viewerId) {
+  const payload = buildServerPayload(serverId, viewerId);
+  const boosts = all(
+    'SELECT b.id, b.created_at, u.id AS user_id FROM boosts b JOIN users u ON u.id = b.user_id WHERE b.server_id = ? ORDER BY b.id ASC',
+    [serverId]
+  ).map((row) => ({ id: row.id, createdAt: row.created_at, user: publicUser(row.user_id) }));
+  return { ...payload, boosts, boostLevel: payload?.boosts?.level || 0 };
+}
+
 router.post('/:id/boost', loadServer(), (req, res) => {
   if (get('SELECT id FROM boosts WHERE server_id = ? AND user_id = ?', [req.serverRow.id, req.user.id])) {
     throw httpError(409, 'already_boosting', 'You are already boosting this server.');
@@ -707,7 +716,7 @@ router.post('/:id/boost', loadServer(), (req, res) => {
     body: `${req.serverRow.name} received your boost and you earned the Booster badge.`,
     serverId: req.serverRow.id,
   });
-  res.json(buildServerPayload(req.serverRow.id, req.user.id));
+  res.json(boostResponse(req.serverRow.id, req.user.id));
 });
 
 router.delete('/:id/boost', loadServer(), (req, res) => {
@@ -724,7 +733,7 @@ router.delete('/:id/boost', loadServer(), (req, res) => {
     writeAudit(req.serverRow.id, req.user.id, 'boost_remove', req.user.username, {});
   });
   emitToServer(req.serverRow.id, { t: 'server_update' });
-  res.json(buildServerPayload(req.serverRow.id, req.user.id));
+  res.json(boostResponse(req.serverRow.id, req.user.id));
 });
 
 /* ----------------------------------- bots ---------------------------------- */

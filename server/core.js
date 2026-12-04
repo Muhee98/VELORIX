@@ -117,7 +117,7 @@ export function debitWallet(userId, amount, kind, description, serverId = null) 
   if (!Number.isFinite(value) || value <= 0) throw httpError(400, 'invalid_amount', 'Amount must be a positive number of V-Coins.');
   ensureWallet(userId);
   const balance = walletBalance(userId);
-  if (balance < value) throw httpError(400, 'insufficient_funds', 'Not enough V-Coins in your wallet.');
+  if (balance < value) throw httpError(402, 'insufficient_funds', 'Not enough V-Coins in your wallet.');
   run('UPDATE wallets SET balance = balance - ? WHERE user_id = ?', [value, userId]);
   recordTransaction(userId, -value, kind, description, serverId);
   const next = walletBalance(userId);

@@ -105,7 +105,19 @@ export function leaveAllVoice(userId) {
 
 export function getVoiceUsers(channelId) {
   const map = voiceStates.get(channelId);
-  return map ? [...map.keys()] : [];
+  if (!map || map.size === 0) return [];
+  const ids = [...map.keys()];
+  const rows = all(
+    `SELECT id, username, display_name, avatar_file_id FROM users WHERE id IN (${ids.map(() => '?').join(',')})`,
+    ids
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    username: row.username,
+    displayName: row.display_name,
+    avatarFileId: row.avatar_file_id,
+    joinedAt: map.get(row.id)?.joinedAt || null,
+  }));
 }
 
 export function allVoiceSnapshot() {
