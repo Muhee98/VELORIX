@@ -713,9 +713,10 @@ test('social routes: profile settings, DMs, safety tools, shop and discovery', a
   assert.ok(hooks.json.webhooks.some((h) => h.name === 'Deploy hook'), 'created webhook not listed');
   assert.ok(!('token' in hooks.json.webhooks[0]), 'webhook tokens must not leak through the list');
 
-  const delivered = await api('POST', endpoint.replace('/api/social', '/api/social'), { body: { content: 'Deployed from CI' } });
+  const delivered = await api('POST', endpoint, { body: { content: 'Deployed from CI' } });
   assert.ok(delivered.status < 300, `hook delivery: ${JSON.stringify(delivered.json)}`);
-  const channelFeed = await api('GET', `/api/servers/${labId}/channels/${labChannelId}/messages`, { token: state.alice.token });
+  const channelFeed = await api('GET', `/api/channels/${labChannelId}/messages`, { token: state.alice.token });
+  assert.equal(channelFeed.status, 200, JSON.stringify(channelFeed.json));
   assert.ok(channelFeed.json.messages.some((m) => m.content === 'Deployed from CI'), 'webhook message not stored');
 
   /* category permission overrides */
