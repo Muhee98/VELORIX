@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { all, get, initDb } from './db.js';
-import { attachRealtime } from './realtime.js';
+import { attachRealtime, attachSse } from './realtime.js';
 import authRouter from './routes/auth.js';
 import filesRouter from './routes/files.js';
 import serversRouter, { publicRouter as invitesPublicRouter } from './routes/servers.js';
@@ -68,6 +68,7 @@ app.use('/api/servers', serversRouter);
 app.use('/api/channels', channelsRouter);
 app.use('/api', meRouter);
 app.use('/api/social', socialRouter);
+attachSse(app);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'not_found', message: 'Unknown API endpoint.' }));
 
