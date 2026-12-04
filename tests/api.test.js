@@ -679,6 +679,9 @@ test('social routes: profile settings, DMs, safety tools, shop and discovery', a
   assert.equal(automod.status, 200, JSON.stringify(automod.json));
   assert.equal(automod.json.automod.spam, true);
 
+  const bobJoin = await api('POST', `/api/social/discover/${labId}/join`, { token: state.bob.token, body: {} });
+  assert.ok(bobJoin.status < 300, `bob join: ${JSON.stringify(bobJoin.json)}`);
+
   const warn = await api('POST', `/api/social/servers/${labId}/warnings`, {
     token: state.alice.token,
     body: { userId: state.bob.user.id, reason: 'Spam test' },
