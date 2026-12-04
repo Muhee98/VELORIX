@@ -3,8 +3,63 @@ import { all } from './db.js';
 import { userFromToken } from './auth.js';
 
 const clients = new Map(); // userId -> Set<WebSocket>
+const streams = new Map(); // userId -> Set<express res> (SSE fallback)
 const voiceStates = new Map(); // channelId -> Map(userId -> { joinedAt })
 let wss = null;
+
+function sseWrite(res, payload) {
+  try {
+    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  } catch {
+    /* ignore broken stream */
+  }
+}
+
+/**
+ * Server-Sent Events transport. Reverse proxies commonly refuse the WebSocket
+ * upgrade (answering the handshake with a plain 200), so the browser uses this
+ * plain-HTTP stream as its primary realtime channel.
+ */
+export function attachSse(app) {
+  app.get('/api/events', (req, res) => {
+    const user = userFromToken(String(req.query.token || ''));
+    if (!user) {
+      res.status(401).json({ error: 'unauthorized', message: 'Sign in to receive realtime events.' });
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    res.write(': connected\n\n');
+    if (typeof res.flushHeaders === 'function') res.flushHeaders();
+
+    if (!streams.has(user.id)) streams.set(user.id, new Set());
+    streams.get(user.id).add(res);
+    sseWrite(res, { t: 'ready', userId: user.id, voice: allVoiceSnapshot() });
+
+    const keepAlive = setInterval(() => {
+      try {
+        res.write(': ping\n\n');
+      } catch {
+        /* ignore */
+      }
+    }, 25_000);
+    if (typeof keepAlive.unref === 'function') keepAlive.unref();
+
+    const cleanup = () => {
+      clearInterval(keepAlive);
+      const set = streams.get(user.id);
+      if (!set) return;
+      set.delete(res);
+      if (set.size === 0) streams.delete(user.id);
+    };
+    req.on('close', cleanup);
+    req.on('error', cleanup);
+  });
+}
 
 function send(ws, payload) {
   if (ws.readyState === 1) {
@@ -59,8 +114,9 @@ export function attachRealtime(httpServer) {
 
 export function emitToUser(userId, payload) {
   const set = clients.get(userId);
-  if (!set) return;
-  for (const ws of set) send(ws, payload);
+  if (set) for (const ws of set) send(ws, payload);
+  const live = streams.get(userId);
+  if (live) for (const res of live) sseWrite(res, payload);
 }
 
 export function emitToUsers(userIds, payload) {
@@ -76,7 +132,7 @@ export function emitToServer(serverId, payload) {
 }
 
 export function onlineUserIds() {
-  return [...clients.keys()];
+  return [...new Set([...clients.keys(), ...streams.keys()])];
 }
 
 export function joinVoice(channelId, userId) {
