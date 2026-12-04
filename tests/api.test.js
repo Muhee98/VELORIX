@@ -634,7 +634,9 @@ test('social routes: profile settings, DMs, safety tools, shop and discovery', a
   assert.equal(sessions.status, 200);
   assert.ok(Array.isArray(sessions.json.sessions));
 
-  /* direct messages */
+  /* direct messages — the recipient controls who may message them */
+  const bobPrivacy = await api('PATCH', '/api/social/me/privacy', { token: state.bob.token, body: { allowDmsFrom: 'everyone' } });
+  assert.equal(bobPrivacy.status, 200);
   const dm = await api('POST', '/api/social/dms', { token: state.alice.token, body: { userId: state.bob.user.id } });
   assert.ok(dm.status < 300, `open dm: ${JSON.stringify(dm.json)}`);
   const dmId = dm.json.dm?.id ?? dm.json.channel?.id ?? dm.json.id;
