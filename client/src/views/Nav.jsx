@@ -18,6 +18,7 @@ export default function Nav({
   onSelectChannel,
   onRefreshServer,
   onOpenModal,
+  onOpenSettings,
   onSignOut,
   sidebarOpen,
   onCloseSidebar,
@@ -378,13 +379,37 @@ export default function Nav({
               <Icon name="x" size={16} />
             </button>
           </div>
-          {server && canManageServer ? (
+          {server ? (
             <div className="sidebar-actions">
-              <button type="button" className="btn ghost sm" onClick={copyInvite}>
-                <Icon name="link" size={14} />
-                {t('inviteLink')}
+              <button
+                type="button"
+                className="btn gold sm"
+                onClick={() => (onOpenSettings ? onOpenSettings('boosts') : onOpenModal('settings'))}
+                title={L('boostServer', 'Boost this server')}
+              >
+                <Icon name="star" size={14} />
+                {L('boost', 'Boost')}
               </button>
-              <button type="button" className="btn ghost sm" onClick={() => onOpenModal('settings')}>
+              <button
+                type="button"
+                className="btn ghost sm"
+                onClick={() => (onOpenSettings ? onOpenSettings('roles') : onOpenModal('settings'))}
+                title={L('roles', 'Roles')}
+              >
+                <Icon name="shield" size={14} />
+                {L('roles', 'Roles')}
+              </button>
+              {canManageServer ? (
+                <button type="button" className="btn ghost sm" onClick={copyInvite}>
+                  <Icon name="link" size={14} />
+                  {t('inviteLink')}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn ghost sm"
+                onClick={() => (onOpenSettings ? onOpenSettings('general') : onOpenModal('settings'))}
+              >
                 <Icon name="settings" size={14} />
                 {t('settings')}
               </button>

@@ -34,6 +34,11 @@ export default function App() {
   const [channelId, setChannelId] = useState(null);
   const [serverLoading, setServerLoading] = useState(false);
   const [modal, setModal] = useState(null);
+  const [settingsTab, setSettingsTab] = useState('general');
+  const openSettings = (tab = 'general') => {
+    setSettingsTab(tab);
+    setModal('settings');
+  };
   const [toast, setToast] = useState(null);
   const [liveEvent, setLiveEvent] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -273,6 +278,7 @@ export default function App() {
           }}
           onRefreshServer={() => (serverId ? loadServer(serverId, { silent: true }) : null)}
           onOpenModal={setModal}
+          onOpenSettings={openSettings}
           onSignOut={signOut}
           sidebarOpen={sidebarOpen}
           onCloseSidebar={() => setSidebarOpen(false)}
@@ -288,7 +294,7 @@ export default function App() {
           onRefreshServer={() => (serverId ? loadServer(serverId, { silent: true }) : null)}
           onOpenSidebar={() => setSidebarOpen(true)}
           onOpenMembers={() => setMembersOpen(true)}
-          onOpenSettings={() => setModal('settings')}
+          onOpenSettings={() => openSettings('general')}
           onOpenModal={setModal}
           notify={notify}
         />
@@ -307,6 +313,7 @@ export default function App() {
           server={server}
           meta={meta}
           me={session.user}
+          initialTab={settingsTab}
           onClose={() => setModal(null)}
           onRefresh={() => loadServer(serverId, { silent: true })}
           onServerGone={async () => {
