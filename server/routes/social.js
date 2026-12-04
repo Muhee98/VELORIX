@@ -233,8 +233,13 @@ router.patch('/me/profile', requireAuth, (req, res) => {
 router.patch('/me/privacy', requireAuth, (req, res) => {
   const body = req.body || {};
   const current = { ...parseJson(req.user.privacy, {}) };
-  for (const key of ['allowFriendRequests', 'allowDmsFrom', 'showOnlineStatus']) {
+  for (const key of ['allowFriendRequests', 'showOnlineStatus']) {
     if (body[key] !== undefined) current[key] = typeof body[key] === 'boolean' ? body[key] : body[key] === 'true';
+  }
+  if (body.allowDmsFrom !== undefined) {
+    const value = String(body.allowDmsFrom);
+    if (!['everyone', 'friends', 'none'].includes(value)) throw httpError(400, 'invalid_dm_privacy', 'Choose everyone, friends or none.');
+    current.allowDmsFrom = value;
   }
   if (current.allowDmsFrom && !['everyone', 'friends', 'none'].includes(current.allowDmsFrom)) current.allowDmsFrom = 'friends';
   run('UPDATE users SET privacy = ? WHERE id = ?', [JSON.stringify(current), req.user.id]);
